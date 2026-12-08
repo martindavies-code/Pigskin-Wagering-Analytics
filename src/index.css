@@ -573,3 +573,30 @@ body {
     bottom: 2px;
   }
 }
+
+/* Narrative summary */
+.narrative-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-stone);
+  border-left: 4px solid var(--ink-primary, #1a1a1a);
+  padding: 1rem 1.25rem;
+}
+.narrative-title {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+}
+.narrative-lead,
+.narrative-line {
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  max-width: 75ch;
+}
+.narrative-lead {
+  color: var(--ink-secondary);
+}
+.narrative-box > :last-child {
+  margin-bottom: 0;
+}

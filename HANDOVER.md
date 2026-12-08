@@ -30,3 +30,9 @@
 
 - Essay narrative (which teams are the story) is static text; figures stay live.
 - Weekly data refresh commits to main and triggers a redeploy.
+
+## Copy audit + narrative summary (branch `copy-audit-summary`)
+
+- New "Your selection in words" box (`NarrativeSummary`, `src/lib/summary.ts`, 5 tests): states window, season/neutral flags, split, odds, stake and break-even, then best/worst club (league view) or record, ROI, p-value wording and best/worst split (team view). Handles empty windows and small samples.
+- Essay: removed hardcoded team stories that were not tied to the data (Denver/SF "tied atop 75.0%", "second-worst 25.0%", Denver "unbeaten at home"). Leader, laggard and bottom three now come from the data. Fixed Atlanta wrongly described as NFC East. Wording that depended on direction (road-dog vs break-even, visitors vs favourites, Dallas up/down) is now conditional.
+- UI labels: "Vig" to "Odds", "Hatch Bars" to "Hatched bars", "Selected Span & Sample" to "Selected window", "Top Performing Club" to "Most Profitable Club", table header jargon removed, "Avg Margin" to "Avg ATS Margin".

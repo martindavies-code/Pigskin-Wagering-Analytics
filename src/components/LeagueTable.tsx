@@ -63,7 +63,7 @@ export const LeagueTable: React.FC<LeagueTableProps> = ({
         <div>
           <h2 className="panel-title">League-Wide Against-The-Spread Ledger</h2>
           <p style={{ margin: '0.25rem 0 0', fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
-            Click any franchise row to inspect its game-by-game bankroll curve and situational splits. Break-even: {breakEvenPct.toFixed(2)}%.
+            Select a team to see its game-by-game bankroll curve and home/road splits. Break-even cover rate: {breakEvenPct.toFixed(2)}%.
           </p>
         </div>
       </div>
@@ -90,7 +90,7 @@ export const LeagueTable: React.FC<LeagueTableProps> = ({
               </th>
               <th className="num">
                 <button type="button" className="sort-btn" onClick={() => handleSort('avgAtsMargin')}>
-                  Avg Margin {renderSortIcon('avgAtsMargin')}
+                  Avg ATS Margin {renderSortIcon('avgAtsMargin')}
                 </button>
               </th>
               <th className="num">
@@ -103,7 +103,7 @@ export const LeagueTable: React.FC<LeagueTableProps> = ({
                   ROI % {renderSortIcon('roiPct')}
                 </button>
               </th>
-              <th style={{ minWidth: '150px' }}>P&amp;L Distribution (£0 Anchor)</th>
+              <th style={{ minWidth: '150px' }}>Profit vs £0</th>
             </tr>
           </thead>
           <tbody>
@@ -243,7 +243,7 @@ export const LeagueTable: React.FC<LeagueTableProps> = ({
                   </div>
                 </div>
                 <div>
-                  <div className="ledger-card-label">Avg Margin</div>
+                  <div className="ledger-card-label">Avg ATS Margin</div>
                   <div className={`tabular-nums ${t.avgAtsMargin > 0 ? 'pos' : t.avgAtsMargin < 0 ? 'neg' : 'neutral'}`}>
                     {t.games > 0 ? `${t.avgAtsMargin > 0 ? '+' : ''}${t.avgAtsMargin.toFixed(1)}` : '—'}
                   </div>
