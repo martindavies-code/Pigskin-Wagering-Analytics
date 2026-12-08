@@ -1,5 +1,6 @@
 import { NFL_TEAMS, type SituationalFilter, type SituationalMatrix, type TeamStats } from '../types/nfl';
 import { formatCurrency } from './analytics';
+import type { TotalsResult } from './totals';
 
 export const SITUATIONAL_LABELS: Record<SituationalFilter, string> = {
   all: 'all games',
@@ -24,6 +25,7 @@ export interface SummaryInput {
   teams: TeamStats[];
   selectedTeam: string;
   matrix: SituationalMatrix;
+  totals?: TotalsResult;
 }
 
 const pct = (n: number) => `${n.toFixed(1)}%`;
@@ -48,7 +50,42 @@ function scopeSentence(i: SummaryInput): string {
   return `${i.spanText} (${season}, ${neutral}), split: ${SITUATIONAL_LABELS[i.situational]}. ${i.totalGames.toLocaleString('en-GB')} games, flat £${i.stake.toLocaleString('en-GB')} stakes at ${i.oddsLabel}. A bet needs to win ${i.breakEvenPct.toFixed(2)}% of decided games to break even.`;
 }
 
+const signedPts = (n: number) => `${Math.abs(n).toFixed(1)} points ${n >= 0 ? 'above' : 'below'}`;
+
+/** Plain-English lines about over/unders for the current selection. */
+export function buildTotalsLines(i: SummaryInput): string[] {
+  const t = i.totals;
+  if (!t || t.aggregate.games === 0) return [];
+  const a = t.aggregate;
+  const out: string[] = [];
+  const nm = (c: string) => NFL_TEAMS[c]?.fullName ?? c;
+  const subject = i.mode === 'team' ? `${nm(i.selectedTeam)} games` : 'games';
+  if (a.decided === 0) return [];
+  out.push(
+    `Over/unders: ${subject} finished ${a.overs}-${a.unders}-${a.pushes} against the closing total (${pct(a.overPct)} overs). The average game ran ${signedPts(a.avgMargin)} the line (${a.avgTotal.toFixed(1)} points scored against ${a.avgLine.toFixed(1)} expected). Backing every over would have returned ${formatCurrency(a.overProfit)} and every under ${formatCurrency(a.underProfit)}, assuming the same ${i.oddsLabel} price either way.`
+  );
+  const luck = a.pValue < 0.05 ? 'so luck alone is an unlikely explanation' : 'so luck alone could easily explain it';
+  out.push(
+    `If the overs and unders were a fair coin, a split at least this lopsided would turn up ${oddsInWords(a.pValue)}, ${luck}.${a.isSmallSample ? ` With only ${a.decided} decided games, treat it as noise.` : ''}`
+  );
+  if (i.mode === 'league') {
+    const scored = t.clubs.filter((c) => c.decided > 0);
+    if (scored.length > 1) {
+      const hi = [...scored].sort((x, y) => y.overPct - x.overPct || y.decided - x.decided)[0];
+      const lo = [...scored].sort((x, y) => x.overPct - y.overPct || y.decided - x.decided)[0];
+      out.push(
+        `Most overs: ${nm(hi.team)} at ${hi.overs}-${hi.unders}-${hi.pushes} (${pct(hi.overPct)}). Most unders: ${nm(lo.team)} at ${lo.overs}-${lo.unders}-${lo.pushes} (${pct(lo.overPct)}).`
+      );
+    }
+  }
+  return out;
+}
+
 export function buildSummary(i: SummaryInput): string[] {
+  return [...buildSpreadSummary(i), ...buildTotalsLines(i)];
+}
+
+function buildSpreadSummary(i: SummaryInput): string[] {
   const out: string[] = [];
   const scored = i.teams.filter((t) => t.decided > 0);
 

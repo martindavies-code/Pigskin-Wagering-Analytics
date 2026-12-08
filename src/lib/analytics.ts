@@ -78,6 +78,23 @@ export function twoSidedBinomialPValue(wins: number, decided: number): number {
   return Math.min(1, pSum);
 }
 
+/** P(X >= wins) for X ~ Binomial(n, 0.5), exact for n <= 2000. */
+export function binomialUpperTail(wins: number, n: number): number {
+  if (wins <= 0) return 1;
+  if (wins > n) return 0;
+  if (n > 2000) {
+    const z = Math.max(0, (wins - n * 0.5) / Math.sqrt(n * 0.25));
+    const t = 1 / (1 + 0.2316419 * z);
+    const d = 0.3989423 * Math.exp((-z * z) / 2);
+    return (
+      d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))))
+    );
+  }
+  let sum = 0;
+  for (let k = wins; k <= n; k++) sum += Math.exp(logBinomPmf(k, n));
+  return Math.min(1, sum);
+}
+
 export function isGameInTimeWindow(
   game: GameRecord,
   start: TimePoint,

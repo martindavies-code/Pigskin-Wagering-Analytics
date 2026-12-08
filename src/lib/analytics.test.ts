@@ -265,3 +265,14 @@ describe('dataset invariants (public/data/games.json)', () => {
     }
   });
 });
+
+describe('binomialUpperTail', () => {
+  it('matches known values', async () => {
+    const { binomialUpperTail } = await import('./analytics');
+    expect(binomialUpperTail(0, 10)).toBe(1);
+    expect(binomialUpperTail(11, 10)).toBe(0);
+    expect(binomialUpperTail(5, 10)).toBeCloseTo(0.623046875, 9);
+    expect(binomialUpperTail(10, 10)).toBeCloseTo(1 / 1024, 9);
+    expect(binomialUpperTail(9, 17)).toBeCloseTo(0.5, 5);
+  });
+});

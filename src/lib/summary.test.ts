@@ -68,3 +68,34 @@ describe('oddsInWords', () => {
     expect(oddsInWords(0.0001)).toBe('fewer than 1,000 times'.replace('than 1,000', 'than 1 in 1,000'));
   });
 });
+
+describe('over/under summary lines', () => {
+  const stats = (o: number, u: number) => ({
+    games: o + u, overs: o, unders: u, pushes: 0, decided: o + u, overPct: (o / (o + u)) * 100,
+    avgTotal: 46, avgLine: 44.9, avgMargin: 1.1, overProfit: 100, underProfit: -100,
+    overRoiPct: 1, underRoiPct: -1, pValue: 0.4, isSmallSample: o + u < 15,
+  });
+  const totals = {
+    aggregate: stats(102, 90),
+    buckets: [],
+    clubs: [{ team: 'DEN', ...stats(9, 3) }, { team: 'LAC', ...stats(2, 10) }],
+  };
+  it('adds over/under lines to the league summary', () => {
+    const s = buildSummary({ ...base, totals }).join(' ');
+    expect(s).toContain('102-90-0');
+    expect(s).toContain('53.1% overs');
+    expect(s).toContain('1.1 points above');
+    expect(s).toContain('about 4 in 10 times');
+    expect(s).toContain('Most overs: Denver Broncos');
+    expect(s).toContain('Most unders: Los Angeles Chargers');
+  });
+  it('omits them when there are no totals or no games', () => {
+    expect(buildSummary(base).join(' ')).not.toContain('Over/unders');
+    expect(buildSummary({ ...base, totals: { ...totals, aggregate: { ...stats(0, 0) } } }).join(' ')).not.toContain('Over/unders');
+  });
+  it('names the club in team mode', () => {
+    const s = buildSummary({ ...base, mode: 'team', totals }).join(' ');
+    expect(s).toContain('Denver Broncos games finished 102-90-0');
+    expect(s).not.toContain('Most overs');
+  });
+});

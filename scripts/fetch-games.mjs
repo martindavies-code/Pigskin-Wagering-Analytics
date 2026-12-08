@@ -102,6 +102,9 @@ export function parseGamesCsv(text) {
 
     const location = row[idx.location]?.trim() === 'Neutral' ? 'Neutral' : 'Home';
 
+    const rawTotal = idx.total_line === undefined ? '' : row[idx.total_line]?.trim();
+    const totalLine = rawTotal && rawTotal !== 'NA' && rawTotal !== 'null' ? Number(rawTotal) : NaN;
+
     games.push({
       game_id: row[idx.game_id].trim(),
       season,
@@ -115,6 +118,7 @@ export function parseGamesCsv(text) {
       location,
       result,
       spread_line,
+      ...(Number.isFinite(totalLine) ? { total_line: totalLine } : {}),
     });
   }
   return { games, skippedIncomplete };

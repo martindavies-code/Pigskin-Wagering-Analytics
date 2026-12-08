@@ -600,3 +600,45 @@ body {
 .narrative-box > :last-child {
   margin-bottom: 0;
 }
+
+/* Over/under panel */
+.mini-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+.mini-value {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.mini-sub {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+.sub-title {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  margin: 1.25rem 0 0.5rem;
+}
+.totals-wrap {
+  overflow-x: auto;
+}
+@media (max-width: 720px) {
+  .totals-table th,
+  .totals-table td {
+    padding: 0.45rem 0.35rem;
+    font-size: 0.8rem;
+  }
+  .totals-table .club-name {
+    display: none;
+  }
+  .totals-table .team-badge {
+    margin-right: 0;
+  }
+  .totals-table th {
+    white-space: normal;
+  }
+}
+.totals-table td.num {
+  white-space: nowrap;
+}
