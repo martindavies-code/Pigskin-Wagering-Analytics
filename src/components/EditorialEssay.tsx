@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import type { GameRecord, TeamStats } from '../types/nfl';
+import { NFL_TEAMS, type GameRecord, type TeamStats } from '../types/nfl';
 import {
   americanToDecimal,
   breakEvenRate,
@@ -16,6 +16,10 @@ const STAKE = 100;
 
 function rec(t: TeamStats | undefined): string {
   return t ? `${t.wins}-${t.losses}-${t.pushes}` : '—';
+}
+
+function name(code: string | undefined): string {
+  return code ? NFL_TEAMS[code]?.fullName ?? code : '—';
 }
 
 function signed(val: number, digits = 1): string {
@@ -92,7 +96,16 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
     );
     const roadDogPct = (roadDogAll.w / (roadDogAll.w + roadDogAll.l)) * 100;
 
+    const ranked = [...teams].filter((t) => t.decided > 0).sort((a, b) => b.netProfit - a.netProfit);
+    const best = ranked[0];
+    const worst = ranked[ranked.length - 1];
+    const bottomThree = [...ranked].sort((a, b) => a.coverPct - b.coverPct || a.netProfit - b.netProfit).slice(1, 4);
+    const mostWeekWindow = Math.max(...games.filter((g) => g.season === latest).map((g) => g.week));
     return {
+      best,
+      worst,
+      bottomThree,
+      mostWeekWindow,
       latest,
       be,
       den: get('DEN'),
@@ -130,7 +143,7 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
           50%. Even the sturdiest betting folklore barely beats the commission: across every
           regular season since 1999 in this dataset, road underdogs covered {f.roadDogPct.toFixed(1)}%
           of the time ({f.roadDogAll.w.toLocaleString('en-GB')}-{f.roadDogAll.l.toLocaleString('en-GB')}),
-          better than a coin flip while still quietly draining the bankroll.
+          {f.roadDogPct > 50 ? 'better than a coin flip' : 'worse than a coin flip'}{f.roadDogPct < f.be ? ' yet still short of break-even' : ' and above break-even'}.
         </p>
         <p>
           All {f.latest}-season figures below are computed live from the same nflverse closing
@@ -138,30 +151,25 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
         </p>
         <ul>
           <li>
-            <strong>Two clubs have been money in very different ways:</strong> Denver and San
-            Francisco sit tied atop the {f.latest} ledger at {rec(f.den)} and {rec(f.sf)} against
-            the spread (75.0%), turning flat £100 bets into {formatCurrency(f.den?.netProfit ?? 0)} of
-            profit ({signed(f.den?.roiPct ?? 0)}% ROI). San Francisco have earned it cleanly,
-            beating the closing line by {f.sf ? f.sf.avgAtsMargin.toFixed(1) : '—'} points a game.
-            Denver have done it by stealth: unbeaten against the number at home, yet carrying an
-            average ATS margin of {f.den ? f.den.avgAtsMargin.toFixed(1) : '—'} points, scraping
-            past tight spreads most weeks and absorbing the odd heavy defeat.
+            <strong>The {f.latest} leader:</strong> {name(f.best?.team)} top the ledger at{' '}
+            {rec(f.best)} against the spread ({f.best ? f.best.coverPct.toFixed(1) : '—'}%), turning flat
+            £100 bets into {formatCurrency(f.best?.netProfit ?? 0)} ({signed(f.best?.roiPct ?? 0)}% ROI)
+            with an average ATS margin of {f.best ? signed(f.best.avgAtsMargin) : '—'} points.
+            {f.best && f.best.decided < 20 ? ' Fewer than 20 decided games is a short run, so expect regression.' : ''}
           </li>
           <li>
-            <strong>The Chargers have turned loyalty into charity:</strong> Los Angeles sit last at{' '}
-            {rec(f.lac)} against the spread ({f.lac ? f.lac.coverPct.toFixed(1) : '—'}%), falling
-            short of the closing line by an average of {f.lac ? Math.abs(f.lac.avgAtsMargin).toFixed(1) : '—'} points.
-            Backing them for £100 on each decided game would have incinerated{' '}
-            {formatCurrency(Math.abs(f.lac?.netProfit ?? 0))} ({f.lac ? f.lac.roiPct.toFixed(1) : '—'}% ROI),
-            making them the purest cautionary tale on the {f.latest} board.
+            <strong>The {f.latest} laggard:</strong> {name(f.worst?.team)} sit last at {rec(f.worst)} (
+            {f.worst ? f.worst.coverPct.toFixed(1) : '—'}%), missing the closing line by an average of{' '}
+            {f.worst ? Math.abs(f.worst.avgAtsMargin).toFixed(1) : '—'} points. Backing them for £100 on
+            each decided game would have lost {formatCurrency(Math.abs(f.worst?.netProfit ?? 0))} (
+            {f.worst ? f.worst.roiPct.toFixed(1) : '—'}% ROI).
           </li>
           <li>
-            <strong>Reputation still trails reality in the NFC East:</strong> Philadelphia (
-            {rec(f.phi)} ATS, {formatCurrency(f.phi?.netProfit ?? 0)}) and Atlanta ({rec(f.atl)} ATS,{' '}
-            {formatCurrency(f.atl?.netProfit ?? 0)}) share the league&apos;s second-worst cover rate
-            at 25.0%. Meanwhile, the New York Giants have quietly gone {rec(f.nyg)} (
-            {f.nyg ? f.nyg.coverPct.toFixed(1) : '—'}%, {formatCurrency(f.nyg?.netProfit ?? 0)})
-            despite an average ATS margin of only {f.nyg ? signed(f.nyg.avgAtsMargin) : '—'} points.
+            <strong>The bottom of the board is crowded:</strong> after {name(f.worst?.team)}, the
+            next-weakest cover rates belong to{' '}
+            {f.bottomThree.map((t) => `${name(t.team)} (${rec(t)}, ${t.coverPct.toFixed(1)}%)`).join(', ')}.
+            A cold ATS record says little about how good a team is. It mostly measures how well
+            the market priced them.
           </li>
           <li>
             <strong>Home-underdog splits mock simple rules of thumb:</strong> Cleveland have gone{' '}
@@ -173,18 +181,19 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
             {f.ari.roadDog.coverPct.toFixed(1)}%) when sent out as road underdogs.
           </li>
           <li>
-            <strong>The {f.latest} crowd has inverted old NFL clichés:</strong> through the
-            completed regular-season slate, favourites have covered {f.favW}-{f.favL}-{f.favP} (
+            <strong>Favourites against visitors in {f.latest}:</strong> through week {f.mostWeekWindow} of
+            the regular season, favourites have covered {f.favW}-{f.favL}-{f.favP} (
             {f.favPct.toFixed(1)}%) and visitors have gone {f.visW}-{f.visL}-{f.visP} (
             {f.visPct.toFixed(1)}%) against home sides, excluding neutral-site matches and
-            pick&apos;ems. Home-field advantage remains real on the scoreboard, yet bookmakers
-            have priced it tightly enough to make visitors the sharper side so far.
+            pick&apos;ems. {f.visPct > f.favPct
+              ? 'Bookmakers have priced home-field advantage tightly enough that visitors have been the sharper side so far.'
+              : 'Backing favourites has beaten backing visitors so far, though both sit close to the break-even line.'}
           </li>
           <li>
-            <strong>Dynasties against the spread rarely survive a roster cycle:</strong> Dallas
+            <strong>Dallas show how fast an ATS edge fades:</strong> Dallas
             covered {f.dalPrime?.wins} of {f.dalPrime?.decided} games (
             {f.dalPrime ? f.dalPrime.coverPct.toFixed(1) : '—'}%) between 2021 and 2023, punishing
-            contrarians who faded &ldquo;America&apos;s Team&rdquo;. Since 2024 they have fallen to{' '}
+            contrarians who faded &ldquo;America&apos;s Team&rdquo;. Since 2024 they have {f.dalRecent && f.dalPrime && f.dalRecent.coverPct < f.dalPrime.coverPct ? 'fallen to' : 'managed'}{' '}
             {f.dalRecent ? f.dalRecent.coverPct.toFixed(1) : '—'}% ATS, including{' '}
             {f.dalFavRecent ? `${f.dalFavRecent.wins}-${f.dalFavRecent.losses}` : '—'} as
             favourites. Drag the slider from three years to six, and the illusion of an easy

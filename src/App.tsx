@@ -19,6 +19,7 @@ import { LeagueTable } from './components/LeagueTable';
 import { BankrollChart } from './components/BankrollChart';
 import { SituationalMatrixView } from './components/SituationalMatrixView';
 import { EditorialEssay } from './components/EditorialEssay';
+import { NarrativeSummary } from './components/NarrativeSummary';
 
 type ViewMode = 'league' | 'team';
 type VigPreset = '-105' | '-110' | '-115' | 'custom';
@@ -189,6 +190,14 @@ export function App() {
     setSituational(mode);
   };
 
+  const spanText =
+    granularity === 'season'
+      ? startPt.season === endPt.season
+        ? `${startPt.season} season`
+        : `${startPt.season}–${endPt.season} seasons`
+      : `${startPt.season} week ${startPt.week} to ${endPt.season} week ${endPt.week}`;
+  const oddsLabel = vigPreset === 'custom' ? `decimal ${decimalOdds.toFixed(2)}` : vigPreset;
+
   const kpiTeam = viewMode === 'team' ? activeTeamStats : topTeam;
   const units = kpiTeam && stake > 0 ? kpiTeam.netProfit / stake : 0;
 
@@ -204,7 +213,7 @@ export function App() {
             <h1 className="masthead-title">Pigskin Wagering Analytics</h1>
           </div>
           <div className="masthead-meta">
-            Data: nflverse schedule &amp; closing lines · Standard vig {vigPreset === 'custom' ? `${decimalOdds.toFixed(2)} dec` : vigPreset} · Break-even{' '}
+            Data: nflverse schedule &amp; closing lines · Odds {vigPreset === 'custom' ? `${decimalOdds.toFixed(2)} dec` : vigPreset} · Break-even{' '}
             <span className="tabular-nums">{breakEvenPct.toFixed(2)}%</span>
           </div>
         </div>
@@ -230,7 +239,7 @@ export function App() {
 
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
               <label htmlFor="vig-select" style={{ fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
-                Vig:
+                Odds:
               </label>
               <select
                 id="vig-select"
@@ -355,7 +364,7 @@ export function App() {
                   checked={highContrast}
                   onChange={(e) => setHighContrast(e.target.checked)}
                 />
-                Hatch Bars
+                Hatched bars
               </label>
 
               <div className="seg-group" role="group" aria-label="View Mode">
@@ -400,10 +409,27 @@ export function App() {
 
         {!loading && !error && (
           <>
+            <NarrativeSummary
+              input={{
+                mode: viewMode,
+                spanText,
+                situational,
+                includePlayoffs,
+                includeNeutral,
+                oddsLabel,
+                breakEvenPct,
+                stake: analysisConfig.stake,
+                totalGames: footnote.totalGamesInWindow,
+                teams,
+                selectedTeam,
+                matrix,
+              }}
+            />
+
             {/* KPI Summary Strip */}
             <section className="kpi-grid" aria-label="Key Performance Indicators">
               <div className="kpi-card">
-                <div className="kpi-label">Selected Span &amp; Sample</div>
+                <div className="kpi-label">Selected window</div>
                 <div className="kpi-value tabular-nums">
                   {granularity === 'season'
                     ? startPt.season === endPt.season
@@ -424,7 +450,7 @@ export function App() {
 
               <div className="kpi-card">
                 <div className="kpi-label">
-                  {viewMode === 'team' ? 'Active Team ATS Record' : 'Top Performing Club'}
+                  {viewMode === 'team' ? 'Active Team ATS Record' : 'Most Profitable Club'}
                 </div>
                 <div className="kpi-value tabular-nums">
                   {kpiTeam ? (
@@ -441,7 +467,7 @@ export function App() {
                       Cover {kpiTeam.coverPct.toFixed(1)}% · p = {kpiTeam.pValue.toFixed(3)}
                       {kpiTeam.isSmallSample && (
                         <span className="badge-small-sample" style={{ marginLeft: '0.4rem' }}>
-                          Small Sample: n &lt; 15
+                          Small sample (under 15)
                         </span>
                       )}
                     </>
