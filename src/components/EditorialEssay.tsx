@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { NFL_TEAMS, type GameRecord, type TeamStats } from '../types/nfl';
 import {
   americanToDecimal,
@@ -11,6 +11,15 @@ import {
 import { computeTotals } from '../lib/totals';
 import { computeMoneyline } from '../lib/moneyline';
 import { oddsInWords } from '../lib/summary';
+import { CLUB_GROUPS } from '../lib/clubGroups';
+import {
+  SEARCH_SPLITS,
+  buildSummary,
+  describeCombo,
+  searchCombinations,
+  type ComboResult,
+  type ComboSearchSummary,
+} from '../lib/comboSearch';
 
 interface EditorialEssayProps {
   games: GameRecord[];
@@ -35,6 +44,37 @@ function signed(val: number, digits = 1): string {
 }
 
 export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
+  // The 252-combination search runs after first paint, one club group at a time, so it never
+  // blocks the tables. The section below appears once the numbers are ready.
+  const [search, setSearch] = useState<ComboSearchSummary | null>(null);
+  useEffect(() => {
+    if (games.length === 0) return;
+    let cancelled = false;
+    const run = async () => {
+      const seasons = games.map((g) => g.season);
+      const first = Math.min(...seasons);
+      const last = Math.max(...seasons);
+      const mid = Math.floor((first + last) / 2);
+      const earlyGames = games.filter((g) => g.season <= mid);
+      const lateGames = games.filter((g) => g.season > mid);
+      const full: ComboResult[] = [];
+      const early: ComboResult[] = [];
+      const late: ComboResult[] = [];
+      for (const group of CLUB_GROUPS) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (cancelled) return;
+        full.push(...searchCombinations(games, first, last, [group.id]));
+        early.push(...searchCombinations(earlyGames, first, mid, [group.id]));
+        late.push(...searchCombinations(lateGames, mid + 1, last, [group.id]));
+      }
+      if (!cancelled) setSearch(buildSummary(full, early, late, first, mid, last));
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [games]);
+
   const figures = useMemo(() => {
     if (games.length === 0) return null;
     const decimalOdds = americanToDecimal(-110);
@@ -202,6 +242,13 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
 
   if (!figures) return null;
   const f = figures;
+  const topHolder = search
+    ? search.combos.filter((r) => r.holdsBothHalves).sort((a, b) => b.roiPct - a.roiPct)[0] ?? null
+    : null;
+  const spreadPositive = search
+    ? search.combos.filter((r) => r.market === 'spread' && r.roiPct > 0).length
+    : 0;
+  const totalSpreadCombos = CLUB_GROUPS.length * SEARCH_SPLITS.length;
 
   return (
     <article className="editorial-essay" aria-label="Editorial Analysis">
@@ -394,6 +441,103 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
             </li>
           )}
         </ul>
+        {search && (
+          <>
+            <h3>{search.totalCombos} systems, and what they are worth</h3>
+            <p>
+              The filters above invite an obvious question: which combination of club group and
+              game split would have made the most money? Working out the answer is the best way
+              to see why the question should not be asked. Crossing the {CLUB_GROUPS.length} club
+              groups with the {SEARCH_SPLITS.length} game splits and four ways to bet (spread,
+              over, under and moneyline) gives {search.totalCombos} combinations. The site runs
+              all of them live, at a flat £{STAKE} a bet over the full {search.firstSeason} to{' '}
+              {search.lastSeason} window, the moneyline legs from 2006 onwards, when the data
+              begins carrying prices.
+            </p>
+            <ul>
+              <li>
+                <strong>The best system on paper:</strong> {describeCombo(search.best)} went{' '}
+                {search.best.wins}-{search.best.losses}-{search.best.pushes}, turning{' '}
+                {gbp(search.best.staked)} of stakes into {formatCurrency(search.best.profit)} (
+                {signed(search.best.roiPct)}% ROI).
+                {search.best.wins < search.best.losses
+                  ? ' It loses more often than it wins: the long prices on underdogs carry it.'
+                  : ''}{' '}
+                {search.bestByMarket.spread.groupId === search.best.groupId &&
+                search.bestByMarket.spread.splitId === search.best.splitId ? (
+                  <>
+                    The same clubs in the same spots are also the best spread combination, at{' '}
+                    {signed(search.bestByMarket.spread.roiPct)}%
+                  </>
+                ) : (
+                  <>
+                    The best spread combination is {describeCombo(search.bestByMarket.spread)}, at{' '}
+                    {signed(search.bestByMarket.spread.roiPct)}%
+                  </>
+                )}
+                {spreadPositive === 1
+                  ? `, the only one of the ${totalSpreadCombos} spread combinations in the black at all.`
+                  : `, one of only ${spreadPositive} of the ${totalSpreadCombos} spread combinations in the black.`}
+              </li>
+              {topHolder && (
+                <li>
+                  <strong>The steadiest-looking winner:</strong> {describeCombo(topHolder)}{' '}
+                  returned {signed(topHolder.roiPct)}% over {topHolder.bets} bets, ahead in both
+                  halves of the database ({signed(topHolder.earlyRoiPct ?? 0)}% and{' '}
+                  {signed(topHolder.lateRoiPct ?? 0)}%). Of the {search.positiveCombos}{' '}
+                  combinations in profit over the full window, only {search.holdsBothHalves}{' '}
+                  manage that.
+                </li>
+              )}
+              <li>
+                <strong>The catch:</strong> split the database in half at {search.midSeason} and
+                the best system falls apart.
+                {search.best.earlyRoiPct !== null && search.best.lateRoiPct !== null
+                  ? ` It returned ${signed(search.best.earlyRoiPct)}% before ${search.midSeason + 1} and ${signed(search.best.lateRoiPct)}% after.`
+                  : ' It was not ahead in both halves.'}{' '}
+                An edge that was invisible for the first{' '}
+                {search.midSeason - search.firstSeason + 1} years and turned up only in the second
+                half is not an edge. It is a recent run of results wearing a costume.
+              </li>
+              <li>
+                <strong>The losing combinations are the same coin landing the other way:</strong>{' '}
+                the worst of all {search.totalCombos} is{' '}
+                {describeCombo(search.worstByMarket.over)}, at {signed(search.worstByMarket.over.roiPct)}% (
+                {search.worstByMarket.over.wins}-{search.worstByMarket.over.losses}-
+                {search.worstByMarket.over.pushes}).
+                {search.bestByMarket.under.groupId === search.worstByMarket.over.groupId &&
+                search.bestByMarket.under.splitId === search.worstByMarket.over.splitId
+                  ? ` Those are the same games as the steadiest winner above, seen from the other side. Back one way and you make ${signed(search.bestByMarket.under.roiPct)}%, back the other and you lose ${Math.abs(search.worstByMarket.over.roiPct).toFixed(1)}%: split the difference and you are back at the rent, about ${((search.bestByMarket.under.roiPct + search.worstByMarket.over.roiPct) / 2).toFixed(1)}% either way.`
+                  : ''}{' '}
+                {describeCombo(search.worstByMarket.moneyline)} lost{' '}
+                {gbp(Math.abs(search.worstByMarket.moneyline.profit))} on{' '}
+                {gbp(search.worstByMarket.moneyline.staked)} staked (
+                {signed(search.worstByMarket.moneyline.roiPct)}%), and{' '}
+                {describeCombo(search.worstByMarket.spread)} lost{' '}
+                {Math.abs(search.worstByMarket.spread.roiPct).toFixed(1)}% against the spread. No
+                one would boast about these systems, yet they come from the same method and the
+                same data as the winners.
+              </li>
+              <li>
+                <strong>The arithmetic of looking:</strong> {search.totalCombos} combinations is{' '}
+                {search.totalCombos} lottery tickets. Correct for that many tries and a result
+                has to beat odds of about 1 in{' '}
+                {(Math.round(1 / search.bonferroniBar / 100) * 100).toLocaleString('en-GB')} before
+                it means anything. The most lopsided coin-flip record in the whole table manages
+                about 1 in {Math.round(1 / search.minCoinFlipP)}
+                {topHolder
+                  ? `, and the strongest of the ${search.holdsBothHalves} survivors manages 1 in ${Math.round(1 / search.minHolderP)}`
+                  : ''}
+                .{' '}
+                {search.minCoinFlipP > search.bonferroniBar && search.minHolderP > search.bonferroniBar
+                  ? 'Nothing comes close.'
+                  : 'Almost nothing comes close.'}{' '}
+                Chance does not deal out flat, boring tables. It deals out a few striking winners
+                and a few horror stories, and neither tells you anything about next Sunday.
+              </li>
+            </ul>
+          </>
+        )}
         <p>
           The honest summary is a short one. Closing lines on the spread, the total and the moneyline are
           hard to beat, and the records that look like skill are mostly what chance does to a
