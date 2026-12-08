@@ -12,6 +12,8 @@ export interface GameRecord {
   result: number; // home_score - away_score
   spread_line: number; // positive = home favoured, negative = away favoured
   total_line?: number; // closing over/under line in points; absent on rows without one
+  home_moneyline?: number; // closing American moneyline for the home team; absent before 2006 and on gaps
+  away_moneyline?: number; // closing American moneyline for the away team
 }
 
 export type SituationalFilter =

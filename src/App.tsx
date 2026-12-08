@@ -22,6 +22,8 @@ import { SituationalMatrixView } from './components/SituationalMatrixView';
 import { EditorialEssay } from './components/EditorialEssay';
 import { TotalsPanel } from './components/TotalsPanel';
 import { computeTotals } from './lib/totals';
+import { MoneylinePanel } from './components/MoneylinePanel';
+import { computeMoneyline } from './lib/moneyline';
 import { NarrativeSummary } from './components/NarrativeSummary';
 
 type ViewMode = 'league' | 'team';
@@ -153,6 +155,11 @@ export function App() {
 
   const totals = useMemo(
     () => computeTotals(games, analysisConfig, viewMode === 'team' ? selectedTeam : null),
+    [games, analysisConfig, viewMode, selectedTeam]
+  );
+
+  const moneyline = useMemo(
+    () => computeMoneyline(games, analysisConfig, viewMode === 'team' ? selectedTeam : null),
     [games, analysisConfig, viewMode, selectedTeam]
   );
 
@@ -432,6 +439,7 @@ export function App() {
                 selectedTeam,
                 matrix,
                 totals,
+                moneyline,
               }}
             />
 
@@ -552,6 +560,15 @@ export function App() {
                     setViewMode('team');
                   }}
                 />
+                <MoneylinePanel
+                  result={moneyline}
+                  mode="league"
+                  teamLabel="League-Wide"
+                  onSelectTeam={(code) => {
+                    setSelectedTeam(code);
+                    setViewMode('team');
+                  }}
+                />
               </>
             ) : (
               <>
@@ -600,6 +617,11 @@ export function App() {
                   mode="team"
                   teamLabel={NFL_TEAMS[selectedTeam]?.fullName || selectedTeam}
                   breakEvenPct={breakEvenPct}
+                />
+                <MoneylinePanel
+                  result={moneyline}
+                  mode="team"
+                  teamLabel={NFL_TEAMS[selectedTeam]?.fullName || selectedTeam}
                 />
               </>
             )}

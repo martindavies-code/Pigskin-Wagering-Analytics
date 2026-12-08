@@ -105,6 +105,14 @@ export function parseGamesCsv(text) {
     const rawTotal = idx.total_line === undefined ? '' : row[idx.total_line]?.trim();
     const totalLine = rawTotal && rawTotal !== 'NA' && rawTotal !== 'null' ? Number(rawTotal) : NaN;
 
+    const num = (col) => {
+      const raw = idx[col] === undefined ? '' : row[idx[col]]?.trim();
+      return raw && raw !== 'NA' && raw !== 'null' ? Number(raw) : NaN;
+    };
+    const homeMl = num('home_moneyline');
+    const awayMl = num('away_moneyline');
+    const hasMl = Number.isFinite(homeMl) && Number.isFinite(awayMl);
+
     games.push({
       game_id: row[idx.game_id].trim(),
       season,
@@ -119,6 +127,7 @@ export function parseGamesCsv(text) {
       result,
       spread_line,
       ...(Number.isFinite(totalLine) ? { total_line: totalLine } : {}),
+      ...(hasMl ? { home_moneyline: homeMl, away_moneyline: awayMl } : {}),
     });
   }
   return { games, skippedIncomplete };

@@ -15,6 +15,8 @@ type SortKey = 'overPct' | 'avgMargin' | 'overProfit' | 'team';
 
 const rec = (t: TotalsStats) => `${t.overs}-${t.unders}-${t.pushes}`;
 const signed = (n: number, d = 1) => `${n > 0 ? '+' : ''}${n.toFixed(d)}`;
+/** Whole pounds for table cells, so large totals fit a phone. */
+const money0 = (n: number) => formatCurrency(Math.round(n)).replace(/\.00$/, '');
 const profitClass = (n: number) => (n > 0.005 ? 'pos' : n < -0.005 ? 'neg' : 'neutral');
 
 export const TotalsPanel: React.FC<TotalsPanelProps> = ({ result, mode, teamLabel, breakEvenPct, onSelectTeam }) => {
@@ -121,7 +123,7 @@ export const TotalsPanel: React.FC<TotalsPanelProps> = ({ result, mode, teamLabe
                           Club {icon('team')}
                         </button>
                       </th>
-                      <th className="num">{'O\u2011U\u2011P'}</th>
+                      <th className="num hide-sm">{'O\u2011U\u2011P'}</th>
                       <th className="num">
                         <button type="button" className="sort-btn" onClick={() => sortBy('overPct')}>
                           Over % {icon('overPct')}
@@ -146,10 +148,10 @@ export const TotalsPanel: React.FC<TotalsPanelProps> = ({ result, mode, teamLabe
                           <span className="team-badge">{c.team}</span>
                           <span className="club-name">{NFL_TEAMS[c.team]?.name}</span>
                         </td>
-                        <td className="num tabular-nums">{rec(c)}</td>
+                        <td className="num tabular-nums hide-sm">{rec(c)}</td>
                         <td className="num tabular-nums">{c.decided > 0 ? `${c.overPct.toFixed(1)}%` : '—'}</td>
                         <td className="num tabular-nums">{signed(c.avgMargin)}</td>
-                        <td className={`num tabular-nums ${profitClass(c.overProfit)}`}>{formatCurrency(c.overProfit)}</td>
+                        <td className={`num tabular-nums ${profitClass(c.overProfit)}`}>{money0(c.overProfit)}</td>
                       </tr>
                     ))}
                   </tbody>

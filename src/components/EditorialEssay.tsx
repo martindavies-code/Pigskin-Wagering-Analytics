@@ -9,6 +9,7 @@ import {
   formatCurrency,
 } from '../lib/analytics';
 import { computeTotals } from '../lib/totals';
+import { computeMoneyline } from '../lib/moneyline';
 import { oddsInWords } from '../lib/summary';
 
 interface EditorialEssayProps {
@@ -23,6 +24,10 @@ function rec(t: TeamStats | undefined): string {
 
 function name(code: string | undefined): string {
   return code ? NFL_TEAMS[code]?.fullName ?? code : '—';
+}
+
+function gbp(val: number): string {
+  return `£${Math.abs(val).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function signed(val: number, digits = 1): string {
@@ -134,7 +139,29 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
     const extremeP = Math.min(overKing?.pValue ?? 1, underKing?.pValue ?? 1);
     const anyClubP = 1 - Math.pow(1 - extremeP, scoredClubs.length || 1);
 
+    // Moneyline (straight-up) figures: only games with a closing moneyline are graded
+    const mlAll = computeMoneyline(games, allCfg, null);
+    const mlLatest = computeMoneyline(games, seasonConfig, null);
+    const mlFirstSeason = Math.min(
+      ...games.filter((g) => typeof g.home_moneyline === 'number' && typeof g.away_moneyline === 'number').map((g) => g.season)
+    );
+    const mlClubs = mlLatest.clubs.filter((c) => c.bets > 0);
+    const mlBest = [...mlClubs].sort((a, b) => b.profit - a.profit)[0];
+    const mlWorst = [...mlClubs].sort((a, b) => a.profit - b.profit)[0];
+    const mlExtremeP = Math.min(mlBest?.pValue ?? 1, mlWorst?.pValue ?? 1);
+    const mlAnyClubP = 1 - Math.pow(1 - mlExtremeP, mlClubs.length || 1);
+    const mlHeavy = mlAll.buckets[0];
+    const mlLong = mlAll.buckets[mlAll.buckets.length - 1];
+
     return {
+      mlAll,
+      mlLatest,
+      mlFirstSeason,
+      mlBest,
+      mlWorst,
+      mlAnyClubP,
+      mlHeavy,
+      mlLong,
       typicalN,
       winsNeeded,
       luckAboveBE,
@@ -314,8 +341,62 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
             </li>
           )}
         </ul>
+        <h3>The moneyline</h3>
         <p>
-          The honest summary is a short one. Closing lines on both the spread and the total are
+          A moneyline bet asks only who wins, with no points to give or take. The price does the work
+          instead, and the dataset carries a real closing price for each side from {f.mlFirstSeason} onwards, so
+          these figures cover {f.mlAll.gamesWithPrice.toLocaleString('en-GB')} regular-season games rather
+          than every game since 1999. Favourites won {f.mlAll.favourites.winPct.toFixed(1)}% of them. Once the
+          bookmaker&apos;s margin is stripped out, the prices said {f.mlAll.favourites.expectedPct.toFixed(1)}%.
+          In plain terms: in every 100 games, the favourite won about {Math.round(f.mlAll.favourites.winPct)}, and the
+          market had said about {Math.round(f.mlAll.favourites.expectedPct)}.{' '}
+          {Math.abs(f.mlAll.favourites.winPct - f.mlAll.favourites.expectedPct) < 2
+            ? 'The prices were well calibrated, which is why the rent is still due.'
+            : 'The prices were off by a visible margin, but not enough to beat the rent.'}{' '}
+          A flat £100 on every favourite returned {signed(f.mlAll.favourites.roiPct)}%, on every underdog{' '}
+          {signed(f.mlAll.underdogs.roiPct)}%. Back both sides of every game and you lose{' '}
+          {Math.abs(f.mlAll.aggregate.roiPct).toFixed(1)}%: about £{Math.abs(f.mlAll.aggregate.roiPct).toFixed(2)} of every £100 staked, the
+          bookmaker&apos;s margin on the moneyline{' '}
+          ({Math.abs(f.mlAll.aggregate.roiPct) < Math.abs(f.coinFlipLoss) ? 'a thinner bite' : 'a bigger bite'} than the £
+          {Math.abs(f.coinFlipLoss).toFixed(2)} a coin-flipper loses per £100 at -110 on the spread).
+        </p>
+        <ul>
+          <li>
+            <strong>The price band matters:</strong> heavy favourites (-300 or shorter) won{' '}
+            {f.mlHeavy.winPct.toFixed(1)}% against {f.mlHeavy.expectedPct.toFixed(1)}% priced, and returned{' '}
+            {signed(f.mlHeavy.roiPct)}%. Long shots (+300 or longer) won {f.mlLong.winPct.toFixed(1)}% against{' '}
+            {f.mlLong.expectedPct.toFixed(1)}% priced, and returned {signed(f.mlLong.roiPct)}%.{' '}
+            {f.mlLong.roiPct < f.mlHeavy.roiPct
+              ? 'Long shots were the most expensive bets to hold. '
+              : 'Here the long shots cost no more than the heavy favourites. '}
+            In the long-shot band a gap this size between wins and prices would arise by luck{' '}
+            {oddsInWords(f.mlLong.pValue)}, so treat the pattern as suggestive, not settled.
+          </li>
+          <li>
+            <strong>Home advantage is priced in:</strong> home teams won {f.mlAll.home.winPct.toFixed(1)}% against{' '}
+            {f.mlAll.home.expectedPct.toFixed(1)}% priced. Backing every home team returned {signed(f.mlAll.home.roiPct)}%,
+            every road team {signed(f.mlAll.road.roiPct)}%. A gap between wins and prices this large would turn up{' '}
+            {oddsInWords(f.mlAll.home.pValue)} by chance alone.
+          </li>
+          <li>
+            <strong>{f.latest} so far:</strong> favourites have won {f.mlLatest.favourites.wins}-{f.mlLatest.favourites.losses}{' '}
+            ({f.mlLatest.favourites.winPct.toFixed(1)}%) against {f.mlLatest.favourites.expectedPct.toFixed(1)}% priced, over only{' '}
+            {f.mlLatest.favourites.bets} games, so the season tells us little about the market. Backing every underdog has
+            returned {signed(f.mlLatest.underdogs.roiPct)}%.
+          </li>
+          {f.mlBest && f.mlWorst && (
+            <li>
+              <strong>The clubs at each end:</strong> {name(f.mlBest.team)} have won {f.mlBest.wins} of {f.mlBest.bets} (
+              {f.mlBest.winPct.toFixed(1)}%) when the prices implied {f.mlBest.expectedPct.toFixed(1)}%, a profit of{' '}
+              {gbp(f.mlBest.profit)} on flat £100 stakes. {name(f.mlWorst.team)} have won {f.mlWorst.wins} of {f.mlWorst.bets} (
+              {f.mlWorst.winPct.toFixed(1)}%) against {f.mlWorst.expectedPct.toFixed(1)}% priced, losing {gbp(f.mlWorst.profit)}.
+              Across 32 clubs, at least one gap this large between wins and prices would turn up {oddsInWords(f.mlAnyClubP)}{' '}
+              if the prices were right (treating clubs as independent, which is an approximation), {f.mlAnyClubP >= 0.5 ? 'so it says little about either club.' : 'so it is worth a note, not a bet.'}
+            </li>
+          )}
+        </ul>
+        <p>
+          The honest summary is a short one. Closing lines on the spread, the total and the moneyline are
           hard to beat, and the records that look like skill are mostly what chance does to a
           small sample. Use the sliders to test any claim yourself, and ask how many games stand
           behind it.
