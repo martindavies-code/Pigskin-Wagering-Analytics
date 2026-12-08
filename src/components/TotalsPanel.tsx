@@ -8,6 +8,8 @@ interface TotalsPanelProps {
   mode: 'league' | 'team';
   teamLabel: string;
   breakEvenPct: number;
+  /** The selected price in the chosen display format, e.g. "-110", "1.91" or "10/11". */
+  oddsLabel: string;
   onSelectTeam?: (code: string) => void;
 }
 
@@ -19,7 +21,7 @@ const signed = (n: number, d = 1) => `${n > 0 ? '+' : ''}${n.toFixed(d)}`;
 const money0 = (n: number) => formatCurrency(Math.round(n)).replace(/\.00$/, '');
 const profitClass = (n: number) => (n > 0.005 ? 'pos' : n < -0.005 ? 'neg' : 'neutral');
 
-export const TotalsPanel: React.FC<TotalsPanelProps> = ({ result, mode, teamLabel, breakEvenPct, onSelectTeam }) => {
+export const TotalsPanel: React.FC<TotalsPanelProps> = ({ result, mode, teamLabel, breakEvenPct, oddsLabel, onSelectTeam }) => {
   const [sortKey, setSortKey] = useState<SortKey>('overPct');
   const [asc, setAsc] = useState(false);
   const a = result.aggregate;
@@ -49,7 +51,7 @@ export const TotalsPanel: React.FC<TotalsPanelProps> = ({ result, mode, teamLabe
           <h2 className="panel-title">Over/Unders — {teamLabel}</h2>
           <p style={{ margin: '0.2rem 0 0', fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
             Did the two teams combine for more or fewer points than the closing total? Same window, playoffs, neutral-site and
-            club filters as above. Both sides are priced at your odds (break-even {breakEvenPct.toFixed(2)}%).
+            club filters as above. Both sides are priced at your odds ({oddsLabel}; break-even {breakEvenPct.toFixed(2)}%).
           </p>
         </div>
       </div>

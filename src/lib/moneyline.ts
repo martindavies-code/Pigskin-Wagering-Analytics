@@ -2,6 +2,7 @@ import type { GameRecord } from '../types/nfl';
 import { inClubGroup } from './clubGroups';
 import { CANONICAL_TEAM_CODES } from '../types/nfl';
 import { isGameInTimeWindow, type AnalysisConfig } from './analytics';
+import type { PriceBand } from './oddsFormat';
 
 /** Winning profit on a £1 stake at an American moneyline. */
 export function mlProfitPerUnit(ml: number): number {
@@ -41,6 +42,7 @@ export interface MoneylineTeam extends MoneylineStats {
 }
 
 export interface MoneylineBucket extends MoneylineStats {
+  id: PriceBand;
   label: string;
 }
 
@@ -59,12 +61,12 @@ export interface MoneylineResult {
   buckets: MoneylineBucket[];
 }
 
-export const PRICE_BUCKETS: { label: string; test: (ml: number) => boolean }[] = [
-  { label: 'Heavy fav (-300+)', test: (m) => m <= -300 },
-  { label: 'Fav (-150 to -299)', test: (m) => m <= -150 && m > -300 },
-  { label: 'Near even (-149 to +149)', test: (m) => m > -150 && m < 150 },
-  { label: 'Dog (+150 to +299)', test: (m) => m >= 150 && m < 300 },
-  { label: 'Long shot (+300+)', test: (m) => m >= 300 },
+export const PRICE_BUCKETS: { id: PriceBand; label: string; test: (ml: number) => boolean }[] = [
+  { id: 'heavy-fav', label: 'Heavy fav (-300+)', test: (m) => m <= -300 },
+  { id: 'fav', label: 'Fav (-150 to -299)', test: (m) => m <= -150 && m > -300 },
+  { id: 'near-even', label: 'Near even (-149 to +149)', test: (m) => m > -150 && m < 150 },
+  { id: 'dog', label: 'Dog (+150 to +299)', test: (m) => m >= 150 && m < 300 },
+  { id: 'long-shot', label: 'Long shot (+300+)', test: (m) => m >= 300 },
 ];
 
 interface Acc {
@@ -217,6 +219,6 @@ export function computeMoneyline(
     underdogs: finishMoneyline(dog),
     home: finishMoneyline(home),
     road: finishMoneyline(road),
-    buckets: PRICE_BUCKETS.map((b, i) => ({ label: b.label, ...finishMoneyline(bucketAcc[i]) })),
+    buckets: PRICE_BUCKETS.map((b, i) => ({ id: b.id, label: b.label, ...finishMoneyline(bucketAcc[i]) })),
   };
 }
