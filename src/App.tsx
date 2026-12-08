@@ -51,7 +51,7 @@ export function App() {
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
   useEffect(() => {
-    fetch('/data/games.json')
+    fetch(`${import.meta.env.BASE_URL}data/games.json`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -104,8 +104,14 @@ export function App() {
 
   const breakEvenPct = useMemo(() => breakEvenRate(decimalOdds), [decimalOdds]);
 
-  const startPt = availablePoints[startIdx] || { season: 2026, week: 1 };
-  const endPt = availablePoints[endIdx] || { season: 2026, week: 13 };
+  const startPt = useMemo(
+    () => availablePoints[startIdx] || { season: 2026, week: 1 },
+    [availablePoints, startIdx]
+  );
+  const endPt = useMemo(
+    () => availablePoints[endIdx] || { season: 2026, week: 13 },
+    [availablePoints, endIdx]
+  );
 
   const analysisConfig = useMemo(
     () => ({
@@ -162,6 +168,9 @@ export function App() {
     return () => clearTimeout(timer);
   }, [teams, viewMode, activeTeamStats, topTeam, startPt, endPt, granularity, footnote.totalGamesInWindow]);
 
+  const latestSeasonLabel =
+    availablePoints.length > 0 ? availablePoints[availablePoints.length - 1].season : 2026;
+
   const handlePreset = (preset: '2026' | 'last3' | 'last5' | 'since2002') => {
     if (availablePoints.length === 0) return;
     const latestSeason = availablePoints[availablePoints.length - 1].season;
@@ -188,7 +197,10 @@ export function App() {
       <header className="masthead">
         <div className="masthead-inner">
           <div>
-            <div className="masthead-kicker">NFL Against-The-Spread Ledger · 1999–2026</div>
+            <div className="masthead-kicker">
+              NFL Against-The-Spread Ledger ·{' '}
+              {availablePoints.length > 0 ? `${availablePoints[0].season}–${latestSeasonLabel}` : '…'}
+            </div>
             <h1 className="masthead-title">Pigskin Wagering Analytics</h1>
           </div>
           <div className="masthead-meta">
@@ -541,7 +553,7 @@ export function App() {
               </>
             )}
 
-            <EditorialEssay />
+            <EditorialEssay games={games} />
           </>
         )}
       </main>

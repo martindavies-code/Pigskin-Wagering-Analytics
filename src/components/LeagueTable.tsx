@@ -201,6 +201,85 @@ export const LeagueTable: React.FC<LeagueTableProps> = ({
           </tbody>
         </table>
       </div>
+
+      {/* Card layout for narrow screens: no sideways scrolling */}
+      <div className="ledger-cards">
+        {sortedTeams.map((t) => {
+          const info = NFL_TEAMS[t.team];
+          const isPos = t.netProfit > 0.005;
+          const isNeg = t.netProfit < -0.005;
+          const cls = isPos ? 'pos' : isNeg ? 'neg' : 'neutral';
+          const barPct = Math.min(50, (Math.abs(t.netProfit) / maxAbsProfit) * 50);
+          return (
+            <button
+              type="button"
+              key={t.team}
+              className="ledger-card"
+              onClick={() => onSelectTeam(t.team)}
+              aria-label={`Inspect ${info?.fullName || t.team}, ${t.wins}-${t.losses}-${t.pushes}, ${formatCurrency(t.netProfit)}`}
+            >
+              <div className="ledger-card-head">
+                <span className="team-badge">{t.team}</span>
+                <span className="ledger-card-name">{info?.fullName || t.team}</span>
+                {t.isSmallSample && t.decided > 0 && (
+                  <span className="badge-small-sample" title="Fewer than 15 decided games">
+                    n &lt; 15
+                  </span>
+                )}
+              </div>
+              <div className="ledger-card-grid">
+                <div>
+                  <div className="ledger-card-label">Games</div>
+                  <div className="tabular-nums">{t.games}</div>
+                </div>
+                <div>
+                  <div className="ledger-card-label">ATS Record</div>
+                  <div className="tabular-nums">{t.wins}-{t.losses}-{t.pushes}</div>
+                </div>
+                <div>
+                  <div className="ledger-card-label">Cover %</div>
+                  <div className={`tabular-nums ${t.coverPct >= breakEvenPct ? 'pos' : t.decided > 0 ? 'neg' : 'neutral'}`}>
+                    {t.decided > 0 ? `${t.coverPct.toFixed(1)}%` : '—'}
+                  </div>
+                </div>
+                <div>
+                  <div className="ledger-card-label">Avg Margin</div>
+                  <div className={`tabular-nums ${t.avgAtsMargin > 0 ? 'pos' : t.avgAtsMargin < 0 ? 'neg' : 'neutral'}`}>
+                    {t.games > 0 ? `${t.avgAtsMargin > 0 ? '+' : ''}${t.avgAtsMargin.toFixed(1)}` : '—'}
+                  </div>
+                </div>
+                <div>
+                  <div className="ledger-card-label">Net Profit</div>
+                  <div className={`tabular-nums ${cls}`} style={{ fontWeight: 600 }}>
+                    {formatCurrency(t.netProfit)}
+                  </div>
+                </div>
+                <div>
+                  <div className="ledger-card-label">ROI %</div>
+                  <div className={`tabular-nums ${cls}`}>
+                    {t.decided > 0 ? `${t.roiPct > 0 ? '+' : ''}${t.roiPct.toFixed(1)}%` : '—'}
+                  </div>
+                </div>
+              </div>
+              <div className="ledger-card-bar" aria-hidden="true">
+                <span className="ledger-card-bar-zero" />
+                {isPos && (
+                  <span
+                    className="ledger-card-bar-fill pos-bar"
+                    style={{ left: '50%', width: `${barPct}%`, background: highContrast ? 'repeating-linear-gradient(-45deg, #1B6B44 0 2px, transparent 2px 4px)' : '#1B6B44' }}
+                  />
+                )}
+                {isNeg && (
+                  <span
+                    className="ledger-card-bar-fill neg-bar"
+                    style={{ left: `${50 - barPct}%`, width: `${barPct}%`, background: highContrast ? 'repeating-linear-gradient(45deg, #A62639 0 2px, transparent 2px 4px)' : '#A62639' }}
+                  />
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
     </section>
   );
 };

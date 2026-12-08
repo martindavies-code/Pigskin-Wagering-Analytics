@@ -223,7 +223,7 @@ export const BankrollChart: React.FC<BankrollChartProps> = ({
                   y={y + 4}
                   textAnchor="end"
                   fontSize="11"
-                  fontFamily="IBM Plex Mono, monospace"
+                  fontFamily="Inter, sans-serif"
                   fill={isZero ? '#132238' : '#4A5568'}
                   fontWeight={isZero ? 600 : 400}
                 >
