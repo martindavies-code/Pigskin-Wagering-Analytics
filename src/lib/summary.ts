@@ -1,5 +1,6 @@
 import { NFL_TEAMS, type SituationalFilter, type SituationalMatrix, type TeamStats } from '../types/nfl';
 import { formatCurrency } from './analytics';
+import { findClubGroup } from './clubGroups';
 import type { TotalsResult } from './totals';
 import type { MoneylineResult } from './moneyline';
 
@@ -28,6 +29,8 @@ export interface SummaryInput {
   matrix: SituationalMatrix;
   totals?: TotalsResult;
   moneyline?: MoneylineResult;
+  /** Club group id, when one is selected. */
+  clubGroup?: string | null;
 }
 
 const pct = (n: number) => `${n.toFixed(1)}%`;
@@ -49,7 +52,9 @@ export function oddsInWords(p: number): string {
 function scopeSentence(i: SummaryInput): string {
   const season = i.includePlayoffs ? 'playoffs included' : 'regular season only';
   const neutral = i.includeNeutral ? 'neutral sites included' : 'neutral sites excluded';
-  return `${i.spanText} (${season}, ${neutral}), split: ${SITUATIONAL_LABELS[i.situational]}. ${i.totalGames.toLocaleString('en-GB')} games, flat £${i.stake.toLocaleString('en-GB')} stakes at ${i.oddsLabel}. A bet needs to win ${i.breakEvenPct.toFixed(2)}% of decided games to break even.`;
+  const grp = findClubGroup(i.clubGroup);
+  const clubs = grp ? ` Only bets on ${grp.label.toLowerCase()} (${grp.teams.length} clubs) are counted.` : '';
+  return `${i.spanText} (${season}, ${neutral}), split: ${SITUATIONAL_LABELS[i.situational]}.${clubs} ${i.totalGames.toLocaleString('en-GB')} games, flat £${i.stake.toLocaleString('en-GB')} stakes at ${i.oddsLabel}. A bet needs to win ${i.breakEvenPct.toFixed(2)}% of decided games to break even.`;
 }
 
 const signedPts = (n: number) => `${Math.abs(n).toFixed(1)} points ${n >= 0 ? 'above' : 'below'}`;
@@ -103,7 +108,7 @@ export function buildMoneylineLines(i: SummaryInput): string[] {
     m.gamesWithPrice < m.gamesInWindow
       ? ` Only ${m.gamesWithPrice.toLocaleString('en-GB')} of ${m.gamesInWindow.toLocaleString('en-GB')} games in the window have a moneyline.`
       : '';
-  const bothSides = i.mode === 'league' && i.situational === 'all';
+  const bothSides = i.mode === 'league' && i.situational === 'all' && !i.clubGroup;
   if (!bothSides) out.push(
     `Moneyline: ${subject} went ${a.wins}-${a.losses}-${a.ties} (${pct(a.winPct)} won), against ${pct(a.expectedPct)} implied by the prices once the bookmaker's margin is stripped out. Flat £${i.stake.toLocaleString('en-GB')} stakes at the real closing prices returned ${formatCurrency(a.profit)} (${a.roiPct > 0 ? '+' : ''}${a.roiPct.toFixed(1)}% ROI).${coverage}`
   );

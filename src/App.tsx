@@ -25,6 +25,7 @@ import { computeTotals } from './lib/totals';
 import { MoneylinePanel } from './components/MoneylinePanel';
 import { computeMoneyline } from './lib/moneyline';
 import { NarrativeSummary } from './components/NarrativeSummary';
+import { CLUB_GROUPS, findClubGroup } from './lib/clubGroups';
 
 type ViewMode = 'league' | 'team';
 type VigPreset = '-105' | '-110' | '-115' | 'custom';
@@ -42,6 +43,7 @@ export function App() {
 
   const [situational, setSituational] = useState<SituationalFilter>('all');
   const [favDogSub, setFavDogSub] = useState<'all_fav' | 'all_dog'>('all_fav');
+  const [clubGroup, setClubGroup] = useState<string>('');
   const [includePlayoffs, setIncludePlayoffs] = useState(false);
   const [includeNeutral, setIncludeNeutral] = useState(true);
   const [highContrast, setHighContrast] = useState(false);
@@ -129,8 +131,9 @@ export function App() {
       includeNeutral,
       decimalOdds,
       stake: stake > 0 ? stake : 100,
+      clubGroup: viewMode === 'league' && clubGroup ? clubGroup : null,
     }),
-    [startPt, endPt, granularity, situational, includePlayoffs, includeNeutral, decimalOdds, stake]
+    [startPt, endPt, granularity, situational, includePlayoffs, includeNeutral, decimalOdds, stake, clubGroup, viewMode]
   );
 
   const { teams, footnote, leagueAvgCurve } = useMemo(
@@ -298,6 +301,34 @@ export function App() {
             </div>
           </div>
 
+          {viewMode === 'league' && (
+          <div className="controls-row">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+              <label htmlFor="club-group-select" style={{ fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
+                Club group:
+              </label>
+              <select
+                id="club-group-select"
+                className="select-control"
+                value={clubGroup}
+                onChange={(e) => setClubGroup(e.target.value)}
+              >
+                <option value="">All 32 clubs</option>
+                {CLUB_GROUPS.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.label} ({g.teams.length})
+                  </option>
+                ))}
+              </select>
+              {findClubGroup(clubGroup) && (
+                <span style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)', flexBasis: '100%' }}>
+                  {findClubGroup(clubGroup)?.note} Only bets on these clubs are counted, in every panel.
+                </span>
+              )}
+            </div>
+          </div>
+          )}
+
           <div className="controls-row" style={{ justifyContent: 'space-between' }}>
             <div className="split-row">
               <div className="seg-group" role="group" aria-label="Situational Split Filter">
@@ -440,6 +471,7 @@ export function App() {
                 matrix,
                 totals,
                 moneyline,
+                clubGroup: analysisConfig.clubGroup,
               }}
             />
 
@@ -564,7 +596,7 @@ export function App() {
                   result={moneyline}
                   mode="league"
                   teamLabel="League-Wide"
-                  hideTotal={situational === 'all'}
+                  hideTotal={situational === 'all' && !analysisConfig.clubGroup}
                   onSelectTeam={(code) => {
                     setSelectedTeam(code);
                     setViewMode('team');

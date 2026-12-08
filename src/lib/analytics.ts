@@ -1,3 +1,4 @@
+import { inClubGroup } from './clubGroups';
 import {
   CANONICAL_TEAM_CODES,
   type AtsOutcome,
@@ -21,6 +22,8 @@ export interface AnalysisConfig {
   includeNeutral: boolean;
   decimalOdds: number;
   stake: number;
+  /** Optional club group id (see clubGroups.ts): only bets on clubs in the group count. */
+  clubGroup?: string | null;
 }
 
 export function americanToDecimal(american: number): number {
@@ -171,6 +174,7 @@ export function computeLeagueStats(
     const g = games[i];
     if (!includePlayoffs && g.game_type !== 'REG') continue;
     if (!isGameInTimeWindow(g, start, end, granularity)) continue;
+    if (!inClubGroup(config.clubGroup, g.home_team) && !inClubGroup(config.clubGroup, g.away_team)) continue;
 
     totalGamesInWindow++;
 
@@ -205,7 +209,7 @@ export function computeLeagueStats(
       (situational === 'all_fav' && g.spread_line > 0) ||
       (situational === 'all_dog' && g.spread_line < 0);
 
-    if (includeHome) {
+    if (includeHome && inClubGroup(config.clubGroup, g.home_team)) {
       const acc = teamMap.get(g.home_team);
       if (acc) {
         acc.games++;
@@ -251,7 +255,7 @@ export function computeLeagueStats(
       (situational === 'all_fav' && g.spread_line < 0) ||
       (situational === 'all_dog' && g.spread_line > 0);
 
-    if (includeAway) {
+    if (includeAway && inClubGroup(config.clubGroup, g.away_team)) {
       const acc = teamMap.get(g.away_team);
       if (acc) {
         acc.games++;
@@ -401,11 +405,11 @@ export function computeSituationalMatrix(
       awayOutcome = 'W';
     }
 
-    if (!teamFilter || g.home_team === teamFilter) {
+    if ((!teamFilter || g.home_team === teamFilter) && inClubGroup(config.clubGroup, g.home_team)) {
       if (g.spread_line > 0) recordOutcome(homeFav, homeOutcome);
       else recordOutcome(homeDog, homeOutcome);
     }
-    if (!teamFilter || g.away_team === teamFilter) {
+    if ((!teamFilter || g.away_team === teamFilter) && inClubGroup(config.clubGroup, g.away_team)) {
       if (g.spread_line < 0) recordOutcome(roadFav, awayOutcome);
       else recordOutcome(roadDog, awayOutcome);
     }

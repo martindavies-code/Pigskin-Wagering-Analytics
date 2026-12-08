@@ -1,4 +1,5 @@
 import type { GameRecord } from '../types/nfl';
+import { inClubGroup } from './clubGroups';
 import { CANONICAL_TEAM_CODES } from '../types/nfl';
 import { isGameInTimeWindow, twoSidedBinomialPValue, type AnalysisConfig } from './analytics';
 
@@ -117,17 +118,19 @@ export function computeTotals(
     if (g.spread_line === 0 && (strict || favDog)) continue;
 
     const homeIn =
+      inClubGroup(config.clubGroup, g.home_team) && (
       situational === 'all' ||
       (situational === 'home_fav' && g.location === 'Home' && g.spread_line > 0) ||
       (situational === 'home_dog' && g.location === 'Home' && g.spread_line < 0) ||
       (situational === 'all_fav' && g.spread_line > 0) ||
-      (situational === 'all_dog' && g.spread_line < 0);
+      (situational === 'all_dog' && g.spread_line < 0));
     const awayIn =
+      inClubGroup(config.clubGroup, g.away_team) && (
       situational === 'all' ||
       (situational === 'road_fav' && g.location === 'Home' && g.spread_line < 0) ||
       (situational === 'road_dog' && g.location === 'Home' && g.spread_line > 0) ||
       (situational === 'all_fav' && g.spread_line < 0) ||
-      (situational === 'all_dog' && g.spread_line > 0);
+      (situational === 'all_dog' && g.spread_line > 0));
 
     if (homeIn) {
       const a = clubAcc.get(g.home_team);
