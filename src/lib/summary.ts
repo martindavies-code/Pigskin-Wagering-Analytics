@@ -29,9 +29,17 @@ export interface SummaryInput {
 const pct = (n: number) => `${n.toFixed(1)}%`;
 const rec = (t: { wins: number; losses: number; pushes: number }) => `${t.wins}-${t.losses}-${t.pushes}`;
 
-function pText(p: number): string {
-  if (p < 0.001) return 'p < 0.001';
-  return `p = ${p.toFixed(3)}`;
+/** Natural-frequency wording for a probability, e.g. 0.146 -> "about 1 in 7 times". */
+export function oddsInWords(p: number): string {
+  if (p >= 0.97) return 'almost every time';
+  if (p >= 0.15) return `about ${Math.round(p * 10)} in 10 times`;
+  if (p >= 0.01) {
+    const n = 1 / p;
+    const r = n < 20 ? Math.round(n) : n < 50 ? Math.round(n / 5) * 5 : Math.round(n / 10) * 10;
+    return `about 1 in ${r} times`;
+  }
+  if (p >= 0.001) return 'fewer than 1 in 100 times';
+  return 'fewer than 1 in 1,000 times';
 }
 
 function scopeSentence(i: SummaryInput): string {
@@ -58,9 +66,11 @@ export function buildSummary(i: SummaryInput): string[] {
     );
     const luck =
       t.pValue < 0.05
-        ? 'unlikely to be pure chance on this sample alone'
-        : 'well within what luck produces';
-    out.push(`Against a 50% coin flip the record is ${pText(t.pValue)}: ${luck}.`);
+        ? 'so luck alone is an unlikely explanation'
+        : 'so luck alone could easily explain it';
+    out.push(
+      `If ${name} had simply been flipping a coin each game, a record at least this lopsided (in either direction) would turn up ${oddsInWords(t.pValue)}, ${luck}.`
+    );
     if (t.isSmallSample) out.push(`Only ${t.decided} decided games, so treat this as noise rather than a trend.`);
     const cells = [i.matrix.homeFav, i.matrix.homeDog, i.matrix.roadFav, i.matrix.roadDog].filter(
       (c) => c.wins + c.losses > 0
@@ -94,12 +104,15 @@ export function buildSummary(i: SummaryInput): string[] {
   );
   if (best.isSmallSample) {
     out.push('Samples this small are noisy, so extreme records often fade.');
-  } else if (best.pValue < 0.05) {
-    out.push(
-      `The best record is ${pText(best.pValue)} on its own, but with ${scored.length} clubs one extreme result is expected by chance.`
-    );
   } else {
-    out.push('No single record here is statistically distinguishable from a coin flip.');
+    const anyClub = 1 - Math.pow(1 - best.pValue, scored.length);
+    const verdict =
+      anyClub >= 0.5
+        ? 'so a standout like this is normal and says little about skill'
+        : 'so luck is a less comfortable explanation';
+    out.push(
+      `A coin-flipping club would match the best record ${oddsInWords(best.pValue)}, but across ${scored.length} clubs at least one this extreme would turn up ${oddsInWords(anyClub)}, ${verdict}.`
+    );
   }
   return out;
 }

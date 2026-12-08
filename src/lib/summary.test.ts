@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSummary, type SummaryInput } from './summary';
+import { buildSummary, oddsInWords, type SummaryInput } from './summary';
 import type { SituationalBucket, TeamStats } from '../types/nfl';
 
 const bucket = (label: string, w: number, l: number, np: number): SituationalBucket => ({
@@ -40,8 +40,9 @@ describe('buildSummary', () => {
   it('team mode reports record, p-value wording and best/worst split', () => {
     const s = buildSummary({ ...base, mode: 'team' }).join(' ');
     expect(s).toContain('Denver Broncos went 9-3-0');
-    expect(s).toContain('p = 0.146');
-    expect(s).toContain('well within what luck produces');
+    expect(s).toContain('about 1 in 7 times');
+    expect(s).not.toContain('p =');
+    expect(s).toContain('luck alone could easily explain it');
     expect(s).toContain('Best split: home favourite');
     expect(s).toContain('Worst: home underdog');
   });
@@ -55,5 +56,15 @@ describe('buildSummary', () => {
   it('handles empty windows without inventing numbers', () => {
     expect(buildSummary({ ...base, teams: [], totalGames: 0 }).join(' ')).toContain('No decided games');
     expect(buildSummary({ ...base, mode: 'team', teams: [] }).join(' ')).toContain('no decided games');
+  });
+});
+
+describe('oddsInWords', () => {
+  it('uses natural frequencies', () => {
+    expect(oddsInWords(0.146)).toBe('about 1 in 7 times');
+    expect(oddsInWords(0.5)).toBe('about 5 in 10 times');
+    expect(oddsInWords(0.04)).toBe('about 1 in 25 times');
+    expect(oddsInWords(0.004)).toBe('fewer than 1 in 100 times');
+    expect(oddsInWords(0.0001)).toBe('fewer than 1,000 times'.replace('than 1,000', 'than 1 in 1,000'));
   });
 });

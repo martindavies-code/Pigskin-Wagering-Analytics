@@ -1,3 +1,4 @@
+import { oddsInWords } from './lib/summary';
 import { useEffect, useMemo, useState } from 'react';
 import {
   CANONICAL_TEAM_CODES,
@@ -464,7 +465,7 @@ export function App() {
                 <div className="kpi-sub tabular-nums">
                   {kpiTeam && kpiTeam.decided > 0 ? (
                     <>
-                      Cover {kpiTeam.coverPct.toFixed(1)}% · p = {kpiTeam.pValue.toFixed(3)}
+                      Cover {kpiTeam.coverPct.toFixed(1)}% · luck alone: {oddsInWords(kpiTeam.pValue).replace(' times', '')}
                       {kpiTeam.isSmallSample && (
                         <span className="badge-small-sample" style={{ marginLeft: '0.4rem' }}>
                           Small sample (under 15)
