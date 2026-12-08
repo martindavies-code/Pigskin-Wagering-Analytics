@@ -89,7 +89,7 @@ export const TotalsPanel: React.FC<TotalsPanelProps> = ({ result, mode, teamLabe
               <thead>
                 <tr>
                   <th>Line</th>
-                  <th className="num">O-U-P</th>
+                  <th className="num">{'O\u2011U\u2011P'}</th>
                   <th className="num">Over %</th>
                   <th className="num">Pts vs line</th>
                 </tr>
@@ -121,7 +121,7 @@ export const TotalsPanel: React.FC<TotalsPanelProps> = ({ result, mode, teamLabe
                           Club {icon('team')}
                         </button>
                       </th>
-                      <th className="num">O-U-P</th>
+                      <th className="num">{'O\u2011U\u2011P'}</th>
                       <th className="num">
                         <button type="button" className="sort-btn" onClick={() => sortBy('overPct')}>
                           Over % {icon('overPct')}
