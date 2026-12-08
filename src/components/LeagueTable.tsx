@@ -20,8 +20,13 @@ export const LeagueTable: React.FC<LeagueTableProps> = ({
   const [sortKey, setSortKey] = useState<SortKey>('netProfit');
   const [sortAsc, setSortAsc] = useState(false);
 
+  // Clubs with no games under the current filters (a club group, a tight window, a split)
+  // would sit in the table as all-zero rows, so they are hidden.
+  const visibleTeams = useMemo(() => teams.filter((t) => t.games > 0), [teams]);
+  const hiddenCount = teams.length - visibleTeams.length;
+
   const sortedTeams = useMemo(() => {
-    const copy = [...teams];
+    const copy = [...visibleTeams];
     copy.sort((a, b) => {
       let cmp = 0;
       if (sortKey === 'team') {
@@ -32,16 +37,16 @@ export const LeagueTable: React.FC<LeagueTableProps> = ({
       return sortAsc ? cmp : -cmp;
     });
     return copy;
-  }, [teams, sortKey, sortAsc]);
+  }, [visibleTeams, sortKey, sortAsc]);
 
   const maxAbsProfit = useMemo(() => {
     let max = 100;
-    for (const t of teams) {
+    for (const t of visibleTeams) {
       const abs = Math.abs(t.netProfit);
       if (abs > max) max = abs;
     }
     return max;
-  }, [teams]);
+  }, [visibleTeams]);
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -280,6 +285,11 @@ export const LeagueTable: React.FC<LeagueTableProps> = ({
           );
         })}
       </div>
+      {hiddenCount > 0 && (
+        <p style={{ margin: '0.75rem 0 0', fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
+          {hiddenCount} {hiddenCount === 1 ? 'club has' : 'clubs have'} no games under these filters and {hiddenCount === 1 ? 'is' : 'are'} hidden.
+        </p>
+      )}
     </section>
   );
 };

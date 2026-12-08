@@ -99,3 +99,36 @@ describe('over/under summary lines', () => {
     expect(s).not.toContain('Most overs');
   });
 });
+
+describe('moneyline summary lines', () => {
+  const ml = (bets: number, w: number, l: number, profit: number) => ({
+    bets, wins: w, losses: l, ties: 0, winPct: bets > 0 ? (w / bets) * 100 : 0,
+    expectedWins: w - 1, expectedPct: 50, profit,
+    roiPct: bets > 0 ? (profit / (bets * 100)) * 100 : 0, pValue: 0.4, isSmallSample: false,
+  });
+  const moneyline = {
+    gamesInWindow: 1402, gamesWithPrice: 1377, pickemGames: 10,
+    clubs: [{ team: 'DEN', ...ml(100, 55, 45, 300) }, { team: 'LAC', ...ml(100, 40, 60, -500) }],
+    aggregate: ml(200, 95, 105, -200),
+    favourites: ml(150, 100, 50, 100),
+    underdogs: ml(50, 15, 35, -50),
+    home: ml(0, 0, 0, 0), road: ml(0, 0, 0, 0), buckets: [],
+  };
+  it('league view drops the pooled backing-everyone line and keeps the coverage note', () => {
+    const s = buildSummary({ ...base, moneyline }).join(' ');
+    expect(s).not.toContain('backing both teams');
+    expect(s).not.toContain('backing every team in the selection');
+    expect(s).toContain('Only 1,377 of 1,402 games in the window have a moneyline.');
+    expect(s).toContain('Favourites won');
+    expect(s).toContain('Best club to back: Denver Broncos');
+  });
+  it('league view drops it with a club group selected too', () => {
+    const s = buildSummary({ ...base, moneyline, clubGroup: 'blue' }).join(' ');
+    expect(s).not.toContain('backing both teams');
+    expect(s).not.toContain('backing every team in the selection');
+  });
+  it('team view keeps the pooled line for the selected club', () => {
+    const s = buildSummary({ ...base, mode: 'team', moneyline }).join(' ');
+    expect(s).toContain('backing Denver Broncos to win outright every game went 95-105-0');
+  });
+});

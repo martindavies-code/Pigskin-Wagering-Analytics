@@ -98,27 +98,28 @@ export function buildMoneylineLines(i: SummaryInput): string[] {
   }
   const a = m.aggregate;
   const out: string[] = [];
-  const subject =
-    i.mode === 'team'
-      ? `backing ${nm(i.selectedTeam)} to win outright every game`
-      : i.situational === 'all'
-        ? 'backing both teams in every game'
-        : 'backing every team in the selection to win outright';
   const coverage =
     m.gamesWithPrice < m.gamesInWindow
-      ? ` Only ${m.gamesWithPrice.toLocaleString('en-GB')} of ${m.gamesInWindow.toLocaleString('en-GB')} games in the window have a moneyline.`
+      ? `Only ${m.gamesWithPrice.toLocaleString('en-GB')} of ${m.gamesInWindow.toLocaleString('en-GB')} games in the window have a moneyline.`
       : '';
-  const bothSides = i.mode === 'league' && i.situational === 'all' && !i.clubGroup;
-  if (!bothSides) out.push(
-    `Moneyline: ${subject} went ${a.wins}-${a.losses}-${a.ties} (${pct(a.winPct)} won), against ${pct(a.expectedPct)} implied by the prices once the bookmaker's margin is stripped out. Flat £${i.stake.toLocaleString('en-GB')} stakes at the real closing prices returned ${formatCurrency(a.profit)} (${a.roiPct > 0 ? '+' : ''}${a.roiPct.toFixed(1)}% ROI).${coverage}`
-  );
-  if (a.bets > 0 && !bothSides) {
-    const gap = a.wins + a.ties / 2 - a.expectedWins;
-    const luck = a.pValue < 0.05 ? 'so luck alone is an unlikely explanation' : 'so luck alone could easily explain it';
-    const dir = gap >= 0 ? 'more' : 'fewer';
+  // League view: a pooled record over the whole selection backs both sides of games (every game
+  // with no club filter, and games between two group clubs when one is chosen), which says
+  // nothing, so only team view gets the pooled line. League view keeps the favourite/underdog
+  // split and the per-club lines below.
+  if (i.mode === 'team') {
     out.push(
-      `That is ${Math.abs(gap).toFixed(1)} ${dir} wins than the prices implied. If the prices were right, a gap at least this big would turn up ${oddsInWords(a.pValue)}, ${luck}.${a.isSmallSample ? ` With only ${a.bets} bets, treat it as noise.` : ''}`
+      `Moneyline: backing ${nm(i.selectedTeam)} to win outright every game went ${a.wins}-${a.losses}-${a.ties} (${pct(a.winPct)} won), against ${pct(a.expectedPct)} implied by the prices once the bookmaker's margin is stripped out. Flat £${i.stake.toLocaleString('en-GB')} stakes at the real closing prices returned ${formatCurrency(a.profit)} (${a.roiPct > 0 ? '+' : ''}${a.roiPct.toFixed(1)}% ROI).${coverage ? ` ${coverage}` : ''}`
     );
+    if (a.bets > 0) {
+      const gap = a.wins + a.ties / 2 - a.expectedWins;
+      const luck = a.pValue < 0.05 ? 'so luck alone is an unlikely explanation' : 'so luck alone could easily explain it';
+      const dir = gap >= 0 ? 'more' : 'fewer';
+      out.push(
+        `That is ${Math.abs(gap).toFixed(1)} ${dir} wins than the prices implied. If the prices were right, a gap at least this big would turn up ${oddsInWords(a.pValue)}, ${luck}.${a.isSmallSample ? ` With only ${a.bets} bets, treat it as noise.` : ''}`
+      );
+    }
+  } else if (coverage) {
+    out.push(`Moneyline: ${coverage}`);
   }
   if (m.favourites.bets > 0 && m.underdogs.bets > 0) {
     const favWho = i.mode === 'team' ? `${nm(i.selectedTeam)} as favourites` : 'Favourites';
