@@ -11,6 +11,7 @@ import {
 import { computeTotals } from '../lib/totals';
 import { computeMoneyline } from '../lib/moneyline';
 import { oddsInWords } from '../lib/summary';
+import { computeRecordBooks } from '../lib/records';
 import { CLUB_GROUPS } from '../lib/clubGroups';
 import {
   SEARCH_SPLITS,
@@ -41,6 +42,11 @@ function gbp(val: number): string {
 
 function signed(val: number, digits = 1): string {
   return `${val > 0 ? '+' : ''}${val.toFixed(digits)}`;
+}
+
+/** Points and lines: show whole numbers as-is, half points with one decimal. */
+function pts(val: number): string {
+  return Number.isInteger(val) ? String(val) : val.toFixed(1);
 }
 
 export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
@@ -193,6 +199,8 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
     const mlHeavy = mlAll.buckets[0];
     const mlLong = mlAll.buckets[mlAll.buckets.length - 1];
 
+    const records = computeRecordBooks(games);
+
     return {
       mlAll,
       mlLatest,
@@ -202,6 +210,7 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
       mlAnyClubP,
       mlHeavy,
       mlLong,
+      records,
       typicalN,
       winsNeeded,
       luckAboveBE,
@@ -441,6 +450,56 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
             </li>
           )}
         </ul>
+        {f.records && (
+          <>
+            <h3>The record books</h3>
+            <p>
+              The extremes of the database earn a footnote of their own. The biggest closing
+              spread since {f.records.firstSeason}: {name(f.records.biggestSpread.favourite)} gave{' '}
+              {name(f.records.biggestSpread.underdog)} {pts(f.records.biggestSpread.line)} points in
+              week {f.records.biggestSpread.week} of {f.records.biggestSpread.season}{' '}
+              {f.records.biggestSpread.favScore > f.records.biggestSpread.dogScore
+                ? `and won ${f.records.biggestSpread.favScore}-${f.records.biggestSpread.dogScore}${
+                    f.records.biggestSpread.atsMargin > 0
+                      ? `, covering with ${pts(f.records.biggestSpread.atsMargin)} points to spare`
+                      : f.records.biggestSpread.atsMargin < 0
+                        ? `, ${pts(Math.abs(f.records.biggestSpread.atsMargin))} points short of covering`
+                        : ', exactly on the number'
+                  }`
+                : `and lost ${f.records.biggestSpread.dogScore}-${f.records.biggestSpread.favScore} outright`}
+              . The heaviest beating relative to the number: {name(f.records.biggestAtsMargin.team)}{' '}
+              were{' '}
+              {f.records.biggestAtsMargin.teamSpread > 0
+                ? `${pts(f.records.biggestAtsMargin.teamSpread)}-point underdogs`
+                : f.records.biggestAtsMargin.teamSpread < 0
+                  ? `${pts(-f.records.biggestAtsMargin.teamSpread)}-point favourites`
+                  : `a pick'em`}{' '}
+              {f.records.biggestAtsMargin.teamHome ? 'at home to' : 'at'}{' '}
+              {name(f.records.biggestAtsMargin.opponent)} in week {f.records.biggestAtsMargin.week} of{' '}
+              {f.records.biggestAtsMargin.season} and won {f.records.biggestAtsMargin.teamScore}-
+              {f.records.biggestAtsMargin.oppScore}, {pts(f.records.biggestAtsMargin.atsMargin)}{' '}
+              points better than the closing line. Totals have run from {pts(f.records.lowestTotal.line)}{' '}
+              ({name(f.records.lowestTotal.away)} at {name(f.records.lowestTotal.home)}, week{' '}
+              {f.records.lowestTotal.week} of {f.records.lowestTotal.season},{' '}
+              {f.records.lowestTotal.total} points: {f.records.lowestTotal.outcome}) to{' '}
+              {pts(f.records.highestTotal.line)} ({name(f.records.highestTotal.away)} at{' '}
+              {name(f.records.highestTotal.home)}, week {f.records.highestTotal.week} of{' '}
+              {f.records.highestTotal.season}, {f.records.highestTotal.total} points:{' '}
+              {f.records.highestTotal.outcome}).
+              {f.records.biggestMoneylineUpset && (
+                <>
+                  {' '}
+                  The longest-priced winner on the moneyline: {name(f.records.biggestMoneylineUpset.team)},{' '}
+                  +{f.records.biggestMoneylineUpset.moneyline}{' '}
+                  {f.records.biggestMoneylineUpset.teamHome ? 'at home to' : 'at'}{' '}
+                  {name(f.records.biggestMoneylineUpset.opponent)} in week{' '}
+                  {f.records.biggestMoneylineUpset.week} of {f.records.biggestMoneylineUpset.season}.
+                </>
+              )}{' '}
+              None of it was knowable in advance, which is rather the point of everything above.
+            </p>
+          </>
+        )}
         {search && (
           <>
             <h3>{search.totalCombos} systems, and what they are worth</h3>
