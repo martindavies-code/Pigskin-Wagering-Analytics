@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { CANONICAL_TEAM_CODES, NFL_TEAMS, type TeamGamePoint, type TeamStats } from '../types/nfl';
 import { formatCurrency, formatSpread } from '../lib/analytics';
 
@@ -21,6 +21,17 @@ export const BankrollChart: React.FC<BankrollChartProps> = ({
   leagueAvgCurve,
 }) => {
   const [compareTeams, setCompareTeams] = useState<string[]>([]);
+  const figureRef = useRef<HTMLElement | null>(null);
+  const [chartW, setChartW] = useState(820);
+  useEffect(() => {
+    const el = figureRef.current;
+    if (!el) return;
+    const update = () => setChartW(Math.max(280, Math.min(820, Math.round(el.clientWidth))));
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [showLeagueAvg, setShowLeagueAvg] = useState(true);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
@@ -68,9 +79,9 @@ export const BankrollChart: React.FC<BankrollChartProps> = ({
     return { maxGames: maxG, minY: minVal - pad, maxY: maxVal + pad };
   }, [activeSeries, leagueAvgCurve, showLeagueAvg]);
 
-  const W = 820;
-  const H = 320;
-  const PAD_L = 68;
+  const W = chartW;
+  const H = chartW < 520 ? 260 : 320;
+  const PAD_L = chartW < 520 ? 56 : 68;
   const PAD_R = 24;
   const PAD_T = 20;
   const PAD_B = 34;
@@ -168,6 +179,7 @@ export const BankrollChart: React.FC<BankrollChartProps> = ({
       </div>
 
       <figure
+        ref={figureRef}
         role="img"
         aria-label={`Cumulative bankroll step-line chart for ${NFL_TEAMS[primaryTeam.team]?.fullName || primaryTeam.team}. Final net profit: ${formatCurrency(primaryTeam.netProfit)} across ${primaryTeam.games} games.`}
         style={{ margin: 0, position: 'relative' }}
@@ -277,6 +289,7 @@ export const BankrollChart: React.FC<BankrollChartProps> = ({
                   height={plotH}
                   fill="transparent"
                   onMouseEnter={() => setHoverIdx(i)}
+                  onClick={() => setHoverIdx(i)}
                 />
               </g>
             );
@@ -357,7 +370,8 @@ export const BankrollChart: React.FC<BankrollChartProps> = ({
       </figure>
 
       {/* Screen-reader accessible data table */}
-      <table className="sr-only">
+      <div className="sr-only">
+      <table>
         <caption>Game-by-game ATS results for {NFL_TEAMS[primaryTeam.team]?.fullName || primaryTeam.team}</caption>
         <thead>
           <tr>
@@ -382,6 +396,7 @@ export const BankrollChart: React.FC<BankrollChartProps> = ({
           ))}
         </tbody>
       </table>
+      </div>
     </section>
   );
 };

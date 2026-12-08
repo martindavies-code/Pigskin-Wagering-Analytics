@@ -637,8 +637,131 @@ body {
   }
   .totals-table th {
     white-space: normal;
+    letter-spacing: 0;
   }
 }
 .totals-table td.num {
   white-space: nowrap;
+}
+
+/* Controls layout (desktop defaults for classes that replaced inline styles) */
+.range-inputs {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.split-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+.toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+  font-size: 0.8125rem;
+}
+
+/* Phones: controls scroll with the page, every option visible, 44px targets, no sideways overflow */
+@media (max-width: 720px) {
+  .sticky-controls {
+    position: static;
+    padding: 1rem;
+  }
+  .controls-row,
+  .controls-row[style] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+  .range-fieldset {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+  .range-inputs {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
+    gap: 0.5rem;
+  }
+  .range-inputs .select-control {
+    min-height: 44px;
+    max-width: 100%;
+  }
+  .dual-slider-wrap {
+    width: 100%;
+    min-width: 0;
+  }
+  .seg-group,
+  .preset-row,
+  .split-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .split-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .seg-group .seg-btn,
+  .seg-group .seg-btn:first-child,
+  .seg-group .seg-btn:last-child,
+  .btn-chip {
+    margin-left: 0;
+    border-radius: 3px;
+    min-height: 44px;
+    padding: 0.4rem 0.5rem;
+    line-height: 1.2;
+  }
+  .toggle-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+  }
+  .toggle-row label {
+    min-height: 44px;
+    gap: 0.6rem !important;
+  }
+  .toggle-row input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+  }
+  .select-control,
+  .number-control {
+    min-height: 44px;
+  }
+}
+
+.team-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+@media (max-width: 720px) {
+  .team-picker {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 100%;
+    gap: 0.5rem;
+  }
+  .team-picker .select-control {
+    width: 100%;
+    min-width: 0;
+  }
+  .toggle-row label {
+    min-height: 40px;
+  }
 }

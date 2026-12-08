@@ -84,7 +84,7 @@ export const DualRangeSlider: React.FC<DualRangeSliderProps> = ({
         </button>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+      <div className="range-inputs">
         <label htmlFor="start-select" className="sr-only">
           Start {granularity === 'season' ? 'Season' : 'Season and Week'}
         </label>
@@ -170,7 +170,7 @@ export const DualRangeSlider: React.FC<DualRangeSliderProps> = ({
         </select>
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+      <div className="preset-row">
         {[
           { id: '2026', label: '2026 Season' },
           { id: 'last3', label: 'Last 3 Seasons' },

@@ -292,7 +292,7 @@ export function App() {
           </div>
 
           <div className="controls-row" style={{ justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem' }}>
+            <div className="split-row">
               <div className="seg-group" role="group" aria-label="Situational Split Filter">
                 {[
                   { id: 'all', label: 'All Games' },
@@ -347,7 +347,7 @@ export function App() {
               )}
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.85rem', fontSize: '0.8125rem' }}>
+            <div className="toggle-row">
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
@@ -556,7 +556,7 @@ export function App() {
             ) : (
               <>
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                  <div className="team-picker">
                     <button
                       type="button"
                       className="btn-chip"
