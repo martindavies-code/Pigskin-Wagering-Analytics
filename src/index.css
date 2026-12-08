@@ -406,9 +406,9 @@ body {
   text-transform: inherit;
   letter-spacing: inherit;
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+  display: inline;
+  text-align: inherit;
+  line-height: 1.25;
 }
 
 .team-badge {
@@ -638,6 +638,12 @@ body {
   .totals-table th {
     white-space: normal;
     letter-spacing: 0;
+    line-height: 1.25;
+    vertical-align: bottom;
+    font-size: 0.7rem;
+  }
+  .totals-table th:first-child {
+    text-align: left;
   }
 }
 .totals-table td.num {

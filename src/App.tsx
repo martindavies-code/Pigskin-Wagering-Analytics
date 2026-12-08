@@ -24,6 +24,7 @@ import { TotalsPanel } from './components/TotalsPanel';
 import { computeTotals } from './lib/totals';
 import { MoneylinePanel } from './components/MoneylinePanel';
 import { computeMoneyline } from './lib/moneyline';
+import { parseGamesPayload } from './lib/validate';
 import { NarrativeSummary } from './components/NarrativeSummary';
 import { CLUB_GROUPS, findClubGroup } from './lib/clubGroups';
 
@@ -58,21 +59,28 @@ export function App() {
   // Debounced live announcement
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}data/games.json`)
+    const controller = new AbortController();
+    fetch(`${import.meta.env.BASE_URL}data/games.json`, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
       })
-      .then((data: GameRecord[]) => {
-        setGames(data);
+      .then((data: unknown) => {
+        const { games: parsed } = parseGamesPayload(data);
+        setGames(parsed);
+        setError(null);
         setLoading(false);
       })
       .catch((err) => {
+        if (controller.signal.aborted) return;
         setError(err.message || 'Failed to load games dataset');
         setLoading(false);
       });
-  }, []);
+    return () => controller.abort();
+  }, [reloadKey]);
 
   const availablePoints = useMemo<TimePoint[]>(() => {
     if (games.length === 0) return [];
@@ -449,7 +457,18 @@ export function App() {
 
         {error && (
           <div className="panel neg" role="alert">
-            Error loading dataset: {error}
+            Error loading dataset: {error}{' '}
+            <button
+              type="button"
+              className="seg-btn"
+              onClick={() => {
+                setError(null);
+                setLoading(true);
+                setReloadKey((k) => k + 1);
+              }}
+            >
+              Try again
+            </button>
           </div>
         )}
 

@@ -152,19 +152,19 @@ export const MoneylinePanel: React.FC<MoneylinePanelProps> = ({ result, mode, te
                     <tr>
                       <th>
                         <button type="button" className="sort-btn" onClick={() => sortBy('team')}>
-                          Club {icon('team')}
+                          Club&nbsp;{icon('team')}
                         </button>
                       </th>
                       <th className="num hide-sm">{'W\u2011L\u2011T'}</th>
                       <th className="num">
                         <button type="button" className="sort-btn" onClick={() => sortBy('winPct')}>
-                          Won {icon('winPct')}
+                          Won&nbsp;{icon('winPct')}
                         </button>
                       </th>
                       <th className="num">Priced</th>
                       <th className="num">
                         <button type="button" className="sort-btn" onClick={() => sortBy('profit')}>
-                          Net {icon('profit')}
+                          Net&nbsp;{icon('profit')}
                         </button>
                       </th>
                     </tr>
