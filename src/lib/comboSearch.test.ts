@@ -122,9 +122,18 @@ describe('searchAllCombinations', () => {
 
 describe('describeCombo', () => {
   it('builds a readable phrase', () => {
-    const r = searchCombinations(games, 1999, 2026).find(
+    const results = searchCombinations(games, 1999, 2026);
+    const ml = results.find(
       (x) => x.market === 'moneyline' && x.groupId === 'birds' && x.splitId === 'road_dog'
     )!;
-    expect(describeCombo(r)).toBe('teams named after birds on the moneyline as road underdogs');
+    expect(describeCombo(ml)).toBe('teams named after birds on the moneyline as road underdogs');
+    const over = results.find(
+      (x) => x.market === 'over' && x.groupId === 'founders' && x.splitId === 'home_dog'
+    )!;
+    expect(describeCombo(over)).toBe('the over on the four founder clubs as home underdogs');
+    const spread = results.find(
+      (x) => x.market === 'spread' && x.groupId === 'blue' && x.splitId === 'all'
+    )!;
+    expect(describeCombo(spread)).toBe('teams that play in blue against the spread in all games');
   });
 });

@@ -507,14 +507,14 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
                 {search.worstByMarket.over.pushes}).
                 {search.bestByMarket.under.groupId === search.worstByMarket.over.groupId &&
                 search.bestByMarket.under.splitId === search.worstByMarket.over.splitId
-                  ? ` Those are the same games as the steadiest winner above, seen from the other side. Back one way and you make ${signed(search.bestByMarket.under.roiPct)}%, back the other and you lose ${Math.abs(search.worstByMarket.over.roiPct).toFixed(1)}%: split the difference and you are back at the rent, about ${((search.bestByMarket.under.roiPct + search.worstByMarket.over.roiPct) / 2).toFixed(1)}% either way.`
-                  : ''}{' '}
+                  ? ` Those are the same games as the steadiest winner above, seen from the other side. Back one way and you make ${signed(search.bestByMarket.under.roiPct)}%, back the other and you lose ${Math.abs(search.worstByMarket.over.roiPct).toFixed(1)}%: split the difference and you are back at the rent, about ${((search.bestByMarket.under.roiPct + search.worstByMarket.over.roiPct) / 2).toFixed(1)}% either way. Backing`
+                  : ' Backing'}{' '}
                 {describeCombo(search.worstByMarket.moneyline)} lost{' '}
                 {gbp(Math.abs(search.worstByMarket.moneyline.profit))} on{' '}
                 {gbp(search.worstByMarket.moneyline.staked)} staked (
-                {signed(search.worstByMarket.moneyline.roiPct)}%), and{' '}
+                {signed(search.worstByMarket.moneyline.roiPct)}%), and backing{' '}
                 {describeCombo(search.worstByMarket.spread)} lost{' '}
-                {Math.abs(search.worstByMarket.spread.roiPct).toFixed(1)}% against the spread. No
+                {Math.abs(search.worstByMarket.spread.roiPct).toFixed(1)}%. No
                 one would boast about these systems, yet they come from the same method and the
                 same data as the winners.
               </li>
