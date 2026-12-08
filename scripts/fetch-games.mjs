@@ -1,24 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mapTeam } from './franchise-map.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const OUT_PATH = path.join(ROOT, 'public', 'data', 'games.json');
 const CSV_URL = 'https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv';
-
-const FRANCHISE_MAP = {
-  STL: 'LAR',
-  LA: 'LAR',
-  SD: 'LAC',
-  OAK: 'LV',
-  WSH: 'WAS',
-};
-
-function mapTeam(code) {
-  const clean = (code || '').trim();
-  return FRANCHISE_MAP[clean] || clean;
-}
 
 function parseCsvLine(line) {
   const fields = [];
@@ -44,13 +32,7 @@ function parseCsvLine(line) {
   return fields;
 }
 
-async function main() {
-  console.log(`Fetching ${CSV_URL}...`);
-  const res = await fetch(CSV_URL);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch CSV: ${res.status} ${res.statusText}`);
-  }
-  const text = await res.text();
+export function parseGamesCsv(text) {
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length < 2) {
     throw new Error('CSV appears empty');
@@ -81,6 +63,7 @@ async function main() {
   }
 
   const games = [];
+  let skippedIncomplete = 0;
   for (let i = 1; i < lines.length; i++) {
     const row = parseCsvLine(lines[i]);
     const rawResult = row[idx.result]?.trim();
@@ -96,6 +79,7 @@ async function main() {
       rawSpread === 'NA' ||
       rawSpread === 'null'
     ) {
+      skippedIncomplete++;
       continue;
     }
 
@@ -112,6 +96,7 @@ async function main() {
       Number.isNaN(season) ||
       Number.isNaN(week)
     ) {
+      skippedIncomplete++;
       continue;
     }
 
@@ -132,13 +117,30 @@ async function main() {
       spread_line,
     });
   }
-
-  fs.mkdirSync(path.dirname(OUT_PATH), { recursive: true });
-  fs.writeFileSync(OUT_PATH, JSON.stringify(games));
-  console.log(`Wrote ${games.length} completed games to ${OUT_PATH}`);
+  return { games, skippedIncomplete };
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+async function main() {
+  console.log(`Fetching ${CSV_URL}...`);
+  const res = await fetch(CSV_URL);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch CSV: ${res.status} ${res.statusText}`);
+  }
+  const text = await res.text();
+  const { games, skippedIncomplete } = parseGamesCsv(text);
+  if (games.length < 1000) {
+    throw new Error(`Sanity check failed: only ${games.length} games parsed`);
+  }
+  fs.writeFileSync(OUT_PATH, JSON.stringify(games));
+  console.log(
+    `Wrote ${games.length} completed games to ${OUT_PATH} (skipped ${skippedIncomplete} incomplete/unplayed)`
+  );
+}
+
+const isMain = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+if (isMain) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

@@ -1,32 +1,42 @@
-# React + TypeScript + Vite
+# Pigskin Wagering Analytics
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+NFL against-the-spread (ATS) ledger, 1999–present, built from nflverse schedules and closing
+spread lines. Flat-stake backtest of backing any club (or any situational split) against the
+closing number, with vig-adjusted profit, ROI, cover rates and binomial significance.
 
-Currently, two official plugins are available:
+Live site: <https://martindavies-code.github.io/Pigskin-Wagering-Analytics/>
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Stack
 
-## React Compiler
+Vite + React 19 + TypeScript. No backend: the dataset is a pre-built `public/data/games.json`
+refreshed weekly from nflverse `games.csv` by a scheduled GitHub Action
+(`.github/workflows/update-games.yml`, Tuesdays 10:00 UTC after Monday Night Football).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Develop
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm ci
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Test, lint, build
+
+```bash
+npm run lint    # oxlint
+npx vitest run  # analytics unit tests + dataset invariants
+npm run build   # tsc -b && vite build (runs in CI and on deploy)
+```
+
+## Deploy
+
+Pushes to `main` deploy automatically to GitHub Pages via `.github/workflows/deploy.yml`
+(Pages source: GitHub Actions).
+
+## Conventions
+
+- Franchise codes are canonicalised to current nflverse abbreviations in the data pipeline
+  (`scripts/franchise-map.mjs`): STL/LA → LAR, SD → LAC, OAK → LV, WSH → WAS.
+- Spread convention follows nflverse: positive `spread_line` = home favoured; a team covers
+  when its score margin beats its spread. Pushes count as neither win nor loss and are
+  excluded from cover %, ROI and the binomial p-value (exact two-sided vs p=0.5).
+- Profit assumes a flat stake at configurable vig (default -110, £100).
