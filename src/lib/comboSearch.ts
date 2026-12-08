@@ -379,6 +379,9 @@ export function searchAllCombinations(games: GameRecord[]): ComboSearchSummary |
 export function describeCombo(r: ComboResult): string {
   const group = GROUP_PHRASE[r.groupId] ?? r.groupLabel.toLowerCase();
   const split = SEARCH_SPLITS.find((s) => s.id === r.splitId)?.phrase ?? r.splitLabel.toLowerCase();
+  if (r.market === 'over' || r.market === 'under') {
+    return `${MARKET_PHRASE[r.market]} on ${group} ${split}`;
+  }
   return `${group} ${MARKET_PHRASE[r.market]} ${split}`;
 }
 
