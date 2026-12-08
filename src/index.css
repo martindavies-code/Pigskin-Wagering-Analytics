@@ -765,3 +765,20 @@ body {
     min-height: 40px;
   }
 }
+
+@media (max-width: 720px) {
+  .hide-sm {
+    display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .totals-table th,
+  .totals-table td {
+    padding: 0.4rem 0.2rem;
+    font-size: 0.75rem;
+  }
+  .totals-table td:first-child {
+    max-width: 5.5rem;
+  }
+}

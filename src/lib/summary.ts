@@ -1,6 +1,7 @@
 import { NFL_TEAMS, type SituationalFilter, type SituationalMatrix, type TeamStats } from '../types/nfl';
 import { formatCurrency } from './analytics';
 import type { TotalsResult } from './totals';
+import type { MoneylineResult } from './moneyline';
 
 export const SITUATIONAL_LABELS: Record<SituationalFilter, string> = {
   all: 'all games',
@@ -26,6 +27,7 @@ export interface SummaryInput {
   selectedTeam: string;
   matrix: SituationalMatrix;
   totals?: TotalsResult;
+  moneyline?: MoneylineResult;
 }
 
 const pct = (n: number) => `${n.toFixed(1)}%`;
@@ -81,8 +83,63 @@ export function buildTotalsLines(i: SummaryInput): string[] {
   return out;
 }
 
+/** Plain-English lines about moneyline (straight-up) betting for the current selection. */
+export function buildMoneylineLines(i: SummaryInput): string[] {
+  const m = i.moneyline;
+  if (!m || m.gamesInWindow === 0) return [];
+  const nm = (c: string) => NFL_TEAMS[c]?.fullName ?? c;
+  if (m.gamesWithPrice === 0) {
+    return ['Moneyline: the data has closing moneylines from 2006, so there is nothing to show for this window.'];
+  }
+  const a = m.aggregate;
+  const out: string[] = [];
+  const subject =
+    i.mode === 'team'
+      ? `backing ${nm(i.selectedTeam)} to win outright every game`
+      : i.situational === 'all'
+        ? 'backing both teams in every game'
+        : 'backing every team in the selection to win outright';
+  const coverage =
+    m.gamesWithPrice < m.gamesInWindow
+      ? ` Only ${m.gamesWithPrice.toLocaleString('en-GB')} of ${m.gamesInWindow.toLocaleString('en-GB')} games in the window have a moneyline.`
+      : '';
+  out.push(
+    `Moneyline: ${subject} went ${a.wins}-${a.losses}-${a.ties} (${pct(a.winPct)} won), against ${pct(a.expectedPct)} implied by the prices once the bookmaker's margin is stripped out. Flat £${i.stake.toLocaleString('en-GB')} stakes at the real closing prices returned ${formatCurrency(a.profit)} (${a.roiPct > 0 ? '+' : ''}${a.roiPct.toFixed(1)}% ROI).${coverage}`
+  );
+  if (a.bets > 0 && i.mode === 'league' && i.situational === 'all') {
+    out.push(
+      'Wins and losses balance exactly when you back both sides, so the loss is the bookmaker\'s margin on the prices, not bad luck.'
+    );
+  } else if (a.bets > 0) {
+    const gap = a.wins + a.ties / 2 - a.expectedWins;
+    const luck = a.pValue < 0.05 ? 'so luck alone is an unlikely explanation' : 'so luck alone could easily explain it';
+    const dir = gap >= 0 ? 'more' : 'fewer';
+    out.push(
+      `That is ${Math.abs(gap).toFixed(1)} ${dir} wins than the prices implied. If the prices were right, a gap at least this big would turn up ${oddsInWords(a.pValue)}, ${luck}.${a.isSmallSample ? ` With only ${a.bets} bets, treat it as noise.` : ''}`
+    );
+  }
+  if (m.favourites.bets > 0 && m.underdogs.bets > 0) {
+    const favWho = i.mode === 'team' ? `${nm(i.selectedTeam)} as favourites` : 'Favourites';
+    const dogWho = i.mode === 'team' ? 'As underdogs they' : 'Underdogs';
+    out.push(
+      `${favWho} won ${pct(m.favourites.winPct)} of the time and returned ${formatCurrency(m.favourites.profit)} (${m.favourites.roiPct > 0 ? '+' : ''}${m.favourites.roiPct.toFixed(1)}% ROI). ${dogWho} won ${pct(m.underdogs.winPct)} and returned ${formatCurrency(m.underdogs.profit)} (${m.underdogs.roiPct > 0 ? '+' : ''}${m.underdogs.roiPct.toFixed(1)}% ROI).`
+    );
+  }
+  if (i.mode === 'league') {
+    const scored = m.clubs.filter((c) => c.bets > 0);
+    if (scored.length > 1) {
+      const hi = [...scored].sort((x, y) => y.profit - x.profit)[0];
+      const lo = [...scored].sort((x, y) => x.profit - y.profit)[0];
+      out.push(
+        `Best club to back: ${nm(hi.team)} at ${hi.wins}-${hi.losses}-${hi.ties} (${formatCurrency(hi.profit)}). Worst: ${nm(lo.team)} at ${lo.wins}-${lo.losses}-${lo.ties} (${formatCurrency(lo.profit)}).`
+      );
+    }
+  }
+  return out;
+}
+
 export function buildSummary(i: SummaryInput): string[] {
-  return [...buildSpreadSummary(i), ...buildTotalsLines(i)];
+  return [...buildSpreadSummary(i), ...buildTotalsLines(i), ...buildMoneylineLines(i)];
 }
 
 function buildSpreadSummary(i: SummaryInput): string[] {

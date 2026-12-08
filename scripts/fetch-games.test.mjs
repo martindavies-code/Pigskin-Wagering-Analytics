@@ -54,3 +54,16 @@ describe('parseGamesCsv', () => {
     expect(() => parseGamesCsv('a,b\n1,2')).toThrow(/Missing required column/);
   });
 });
+
+describe('parseGamesCsv moneylines', () => {
+  const header =
+    'game_id,season,week,game_type,gameday,away_team,home_team,away_score,home_score,location,result,spread_line,away_moneyline,home_moneyline';
+  it('keeps both moneylines when present and omits them otherwise', () => {
+    const { games } = parseGamesCsv(
+      `${header}\n2010_01_MIN_ATL,2010,1,REG,2010-09-12,MIN,ATL,17,14,Home,-3,-4,150,-170\n2010_02_MIN_ATL,2010,2,REG,2010-09-19,MIN,ATL,17,14,Home,-3,-4,NA,NA`
+    );
+    expect(games[0].home_moneyline).toBe(-170);
+    expect(games[0].away_moneyline).toBe(150);
+    expect(games[1].home_moneyline).toBeUndefined();
+  });
+});
