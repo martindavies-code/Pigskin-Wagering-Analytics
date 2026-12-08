@@ -609,7 +609,7 @@ export function App() {
 
               <div className="kpi-card">
                 <div className="kpi-label">
-                  {viewMode === 'team' ? 'Active Team ATS Record' : 'Most Profitable Club'}
+                  {teamInspectorActive ? 'Active Team ATS Record' : 'Most Profitable Club'}
                 </div>
                 <div className="kpi-value tabular-nums">
                   {kpiTeam ? (
