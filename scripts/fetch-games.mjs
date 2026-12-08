@@ -3,6 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mapTeam } from './franchise-map.mjs';
 
+const CANONICAL_CODES = [
+  'ARI', 'ATL', 'BAL', 'BUF', 'CAR', 'CHI', 'CIN', 'CLE', 'DAL', 'DEN', 'DET', 'GB', 'HOU', 'IND', 'JAX', 'KC',
+  'LAC', 'LAR', 'LV', 'MIA', 'MIN', 'NE', 'NO', 'NYG', 'NYJ', 'PHI', 'PIT', 'SEA', 'SF', 'TB', 'TEN', 'WAS',
+];
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const OUT_PATH = path.join(ROOT, 'public', 'data', 'games.json');
@@ -133,16 +138,63 @@ export function parseGamesCsv(text) {
   return { games, skippedIncomplete };
 }
 
+/**
+ * Checks a freshly parsed dataset before it replaces the committed one. Returns a list of problems,
+ * empty when the data looks sound. Catches an upstream format change or a truncated download.
+ */
+export function validateGames(games, previousCount = 0) {
+  const problems = [];
+  if (games.length < 1000) problems.push(`only ${games.length} games parsed`);
+  if (previousCount > 0 && games.length < previousCount * 0.98) {
+    problems.push(`game count fell from ${previousCount} to ${games.length}`);
+  }
+  const ids = new Set();
+  let scoreMismatch = 0;
+  let badSpread = 0;
+  let badTeam = 0;
+  const codes = new Set(CANONICAL_CODES);
+  for (const g of games) {
+    if (ids.has(g.game_id)) problems.push(`duplicate game_id ${g.game_id}`);
+    ids.add(g.game_id);
+    if (g.result !== g.home_score - g.away_score) scoreMismatch++;
+    if (Math.abs(g.spread_line) > 40) badSpread++;
+    if (!codes.has(g.home_team) || !codes.has(g.away_team)) badTeam++;
+  }
+  if (scoreMismatch > 0) problems.push(`${scoreMismatch} games where result is not home score minus away score`);
+  if (badSpread > 0) problems.push(`${badSpread} games with a spread beyond 40 points`);
+  if (badTeam > 0) problems.push(`${badTeam} games with an unknown team code`);
+  return problems.slice(0, 10);
+}
+
+async function fetchCsv(retries = 2) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(CSV_URL, { signal: AbortSignal.timeout(60_000) });
+      if (!res.ok) throw new Error(`Failed to fetch CSV: ${res.status} ${res.statusText}`);
+      return await res.text();
+    } catch (err) {
+      lastErr = err;
+      console.warn(`Fetch attempt ${attempt + 1} failed: ${err.message}`);
+      if (attempt < retries) await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+    }
+  }
+  throw lastErr;
+}
+
 async function main() {
   console.log(`Fetching ${CSV_URL}...`);
-  const res = await fetch(CSV_URL);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch CSV: ${res.status} ${res.statusText}`);
-  }
-  const text = await res.text();
+  const text = await fetchCsv();
   const { games, skippedIncomplete } = parseGamesCsv(text);
-  if (games.length < 1000) {
-    throw new Error(`Sanity check failed: only ${games.length} games parsed`);
+  let previousCount = 0;
+  try {
+    previousCount = JSON.parse(fs.readFileSync(OUT_PATH, 'utf8')).length;
+  } catch {
+    // no previous file, nothing to compare with
+  }
+  const problems = validateGames(games, previousCount);
+  if (problems.length > 0) {
+    throw new Error(`Refusing to overwrite games.json:\n- ${problems.join('\n- ')}`);
   }
   fs.writeFileSync(OUT_PATH, JSON.stringify(games));
   console.log(

@@ -8,10 +8,16 @@ on:
 
 permissions:
   contents: write
+  actions: write
+
+concurrency:
+  group: update-games
+  cancel-in-progress: false
 
 jobs:
   update-data:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,4 +40,8 @@ jobs:
           else
             git commit -m "chore(data): update nflverse games.json"
             git push
+            # Pushes made with GITHUB_TOKEN do not start other workflows, so start the deploy explicitly.
+            gh workflow run deploy.yml --ref "${GITHUB_REF_NAME}"
           fi
+        env:
+          GH_TOKEN: ${{ github.token }}

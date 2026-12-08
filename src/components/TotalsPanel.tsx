@@ -120,23 +120,23 @@ export const TotalsPanel: React.FC<TotalsPanelProps> = ({ result, mode, teamLabe
                     <tr>
                       <th>
                         <button type="button" className="sort-btn" onClick={() => sortBy('team')}>
-                          Club {icon('team')}
+                          Club&nbsp;{icon('team')}
                         </button>
                       </th>
                       <th className="num hide-sm">{'O\u2011U\u2011P'}</th>
                       <th className="num">
                         <button type="button" className="sort-btn" onClick={() => sortBy('overPct')}>
-                          Over % {icon('overPct')}
+                          Over&nbsp;%&nbsp;{icon('overPct')}
                         </button>
                       </th>
                       <th className="num">
                         <button type="button" className="sort-btn" onClick={() => sortBy('avgMargin')}>
-                          Pts vs line {icon('avgMargin')}
+                          Pts vs line&nbsp;{icon('avgMargin')}
                         </button>
                       </th>
                       <th className="num">
                         <button type="button" className="sort-btn" onClick={() => sortBy('overProfit')}>
-                          Net on overs {icon('overProfit')}
+                          Net on overs&nbsp;{icon('overProfit')}
                         </button>
                       </th>
                     </tr>

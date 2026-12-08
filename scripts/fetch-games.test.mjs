@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { FRANCHISE_MAP, mapTeam } from './franchise-map.mjs';
-import { parseGamesCsv } from './fetch-games.mjs';
+import { parseGamesCsv, validateGames } from './fetch-games.mjs';
 
 describe('franchise map', () => {
   it('maps relocated franchises to current codes', () => {
@@ -65,5 +65,28 @@ describe('parseGamesCsv moneylines', () => {
     expect(games[0].home_moneyline).toBe(-170);
     expect(games[0].away_moneyline).toBe(150);
     expect(games[1].home_moneyline).toBeUndefined();
+  });
+});
+
+describe('validateGames', () => {
+  const mk = (i, over = {}) => ({
+    game_id: `g${i}`, home_team: 'KC', away_team: 'BUF', home_score: 24, away_score: 20, result: 4, spread_line: 3, ...over,
+  });
+  const many = (n) => Array.from({ length: n }, (_, i) => mk(i));
+
+  it('passes a sound dataset', () => {
+    expect(validateGames(many(1200), 1190)).toEqual([]);
+  });
+  it('flags a truncated download and a shrinking dataset', () => {
+    expect(validateGames(many(500)).join()).toMatch(/only 500/);
+    expect(validateGames(many(1200), 2000).join()).toMatch(/fell from 2000/);
+  });
+  it('flags duplicates, bad results, unknown teams and absurd spreads', () => {
+    const rows = [...many(1100), mk(0), mk(5000, { result: 9 }), mk(5001, { home_team: 'XXX' }), mk(5002, { spread_line: 99 })];
+    const text = validateGames(rows).join('\n');
+    expect(text).toMatch(/duplicate game_id g0/);
+    expect(text).toMatch(/result is not home score minus away score/);
+    expect(text).toMatch(/unknown team code/);
+    expect(text).toMatch(/spread beyond 40/);
   });
 });
