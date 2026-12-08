@@ -20,6 +20,8 @@ import { LeagueTable } from './components/LeagueTable';
 import { BankrollChart } from './components/BankrollChart';
 import { SituationalMatrixView } from './components/SituationalMatrixView';
 import { EditorialEssay } from './components/EditorialEssay';
+import { TotalsPanel } from './components/TotalsPanel';
+import { computeTotals } from './lib/totals';
 import { NarrativeSummary } from './components/NarrativeSummary';
 
 type ViewMode = 'league' | 'team';
@@ -146,6 +148,11 @@ export function App() {
 
   const matrix = useMemo(
     () => computeSituationalMatrix(games, analysisConfig, viewMode === 'team' ? selectedTeam : null),
+    [games, analysisConfig, viewMode, selectedTeam]
+  );
+
+  const totals = useMemo(
+    () => computeTotals(games, analysisConfig, viewMode === 'team' ? selectedTeam : null),
     [games, analysisConfig, viewMode, selectedTeam]
   );
 
@@ -424,6 +431,7 @@ export function App() {
                 teams,
                 selectedTeam,
                 matrix,
+                totals,
               }}
             />
 
@@ -534,6 +542,16 @@ export function App() {
                   teamLabel="League-Wide Aggregate"
                   breakEvenPct={breakEvenPct}
                 />
+                <TotalsPanel
+                  result={totals}
+                  mode="league"
+                  teamLabel="League-Wide"
+                  breakEvenPct={breakEvenPct}
+                  onSelectTeam={(code) => {
+                    setSelectedTeam(code);
+                    setViewMode('team');
+                  }}
+                />
               </>
             ) : (
               <>
@@ -574,6 +592,12 @@ export function App() {
 
                 <SituationalMatrixView
                   matrix={matrix}
+                  teamLabel={NFL_TEAMS[selectedTeam]?.fullName || selectedTeam}
+                  breakEvenPct={breakEvenPct}
+                />
+                <TotalsPanel
+                  result={totals}
+                  mode="team"
                   teamLabel={NFL_TEAMS[selectedTeam]?.fullName || selectedTeam}
                   breakEvenPct={breakEvenPct}
                 />

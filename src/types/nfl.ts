@@ -11,6 +11,7 @@ export interface GameRecord {
   location: 'Home' | 'Neutral';
   result: number; // home_score - away_score
   spread_line: number; // positive = home favoured, negative = away favoured
+  total_line?: number; // closing over/under line in points; absent on rows without one
 }
 
 export type SituationalFilter =
