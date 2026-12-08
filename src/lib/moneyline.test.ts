@@ -51,10 +51,25 @@ describe('computeMoneyline', () => {
     expect(r.underdogs.profit).toBeCloseTo(-100 + 100 * 1.7 - 0, 6);
   });
 
-  it('backing both sides balances wins and losses', () => {
+  it('pools both sides of every priced game in the aggregate', () => {
     const r = computeMoneyline(games, cfg, null);
     expect(r.aggregate.wins).toBe(r.aggregate.losses);
     expect(r.aggregate.bets).toBe(6);
+  });
+
+  it('treats games where spread and moneyline disagree, or prices tie, as pick-ems, not favourite or underdog', () => {
+    const pk = [
+      g({ game_id: 'p1', spread_line: 1, home_moneyline: -103, away_moneyline: -107, result: 3 }), // spread: home, ML: away
+      g({ game_id: 'p2', spread_line: -1, home_moneyline: -105, away_moneyline: -105, result: 3 }), // equal prices
+      g({ game_id: 'p3', spread_line: 0, home_moneyline: -110, away_moneyline: -110, result: 3 }), // pick'em spread
+      g({ game_id: 'p4', spread_line: 3, home_moneyline: -150, away_moneyline: 130, result: 3 }), // agree
+    ];
+    const r = computeMoneyline(pk, cfg, null);
+    expect(r.gamesWithPrice).toBe(4);
+    expect(r.pickemGames).toBe(3);
+    expect(r.favourites.bets).toBe(1);
+    expect(r.underdogs.bets).toBe(1);
+    expect(r.aggregate.bets).toBe(8);
   });
 
   it('team view counts only that club and its role splits', () => {

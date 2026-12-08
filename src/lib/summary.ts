@@ -103,14 +103,11 @@ export function buildMoneylineLines(i: SummaryInput): string[] {
     m.gamesWithPrice < m.gamesInWindow
       ? ` Only ${m.gamesWithPrice.toLocaleString('en-GB')} of ${m.gamesInWindow.toLocaleString('en-GB')} games in the window have a moneyline.`
       : '';
-  out.push(
+  const bothSides = i.mode === 'league' && i.situational === 'all';
+  if (!bothSides) out.push(
     `Moneyline: ${subject} went ${a.wins}-${a.losses}-${a.ties} (${pct(a.winPct)} won), against ${pct(a.expectedPct)} implied by the prices once the bookmaker's margin is stripped out. Flat £${i.stake.toLocaleString('en-GB')} stakes at the real closing prices returned ${formatCurrency(a.profit)} (${a.roiPct > 0 ? '+' : ''}${a.roiPct.toFixed(1)}% ROI).${coverage}`
   );
-  if (a.bets > 0 && i.mode === 'league' && i.situational === 'all') {
-    out.push(
-      'Wins and losses balance exactly when you back both sides, so the loss is the bookmaker\'s margin on the prices, not bad luck.'
-    );
-  } else if (a.bets > 0) {
+  if (a.bets > 0 && !bothSides) {
     const gap = a.wins + a.ties / 2 - a.expectedWins;
     const luck = a.pValue < 0.05 ? 'so luck alone is an unlikely explanation' : 'so luck alone could easily explain it';
     const dir = gap >= 0 ? 'more' : 'fewer';

@@ -7,6 +7,8 @@ interface MoneylinePanelProps {
   result: MoneylineResult;
   mode: 'league' | 'team';
   teamLabel: string;
+  /** League view with every game: the pooled total backs both sides of each game, which says nothing, so hide it. */
+  hideTotal?: boolean;
   onSelectTeam?: (code: string) => void;
 }
 
@@ -19,7 +21,7 @@ const profitClass = (n: number) => (n > 0.005 ? 'pos' : n < -0.005 ? 'neg' : 'ne
 const money0 = (n: number) => formatCurrency(Math.round(n)).replace(/\.00$/, '');
 const pctOrDash = (t: MoneylineStats) => (t.wins + t.losses > 0 ? `${t.winPct.toFixed(1)}%` : '\u2014');
 
-export const MoneylinePanel: React.FC<MoneylinePanelProps> = ({ result, mode, teamLabel, onSelectTeam }) => {
+export const MoneylinePanel: React.FC<MoneylinePanelProps> = ({ result, mode, teamLabel, hideTotal, onSelectTeam }) => {
   const [sortKey, setSortKey] = useState<SortKey>('profit');
   const [asc, setAsc] = useState(false);
   const a = result.aggregate;
@@ -82,6 +84,8 @@ export const MoneylinePanel: React.FC<MoneylinePanelProps> = ({ result, mode, te
             </p>
           )}
           <div className="matrix-grid" style={{ marginBottom: '1.25rem' }}>
+            {!hideTotal && (
+              <>
             <div className="matrix-cell">
               <div className="mini-label">{mode === 'team' ? `Backing ${teamLabel} every game` : 'Backing every team in the selection'}</div>
               <div className="tabular-nums mini-value">{rec(a)}</div>
@@ -96,11 +100,20 @@ export const MoneylinePanel: React.FC<MoneylinePanelProps> = ({ result, mode, te
                 {signed(a.roiPct)}% ROI · {a.bets.toLocaleString('en-GB')} bets
               </div>
             </div>
+              </>
+            )}
             {roleCell('Backing every favourite', result.favourites)}
             {roleCell('Backing every underdog', result.underdogs)}
             {roleCell('Backing every home team', result.home)}
             {roleCell('Backing every road team', result.road)}
           </div>
+          {result.pickemGames > 0 && (
+            <p style={{ margin: '-0.5rem 0 1rem', fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
+              {result.pickemGames.toLocaleString('en-GB')} priced {result.pickemGames === 1 ? 'game has' : 'games have'} no clear
+              favourite (equal prices, a pick&apos;em spread, or the spread and moneyline name different teams). They count in the
+              home and road rows, the price bands and the club figures, but not as favourite or underdog.
+            </p>
+          )}
 
           <h3 className="sub-title">By the price of the team backed</h3>
           <div className="totals-wrap">

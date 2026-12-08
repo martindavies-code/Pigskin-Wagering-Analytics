@@ -564,6 +564,7 @@ export function App() {
                   result={moneyline}
                   mode="league"
                   teamLabel="League-Wide"
+                  hideTotal={situational === 'all'}
                   onSelectTeam={(code) => {
                     setSelectedTeam(code);
                     setViewMode('team');
