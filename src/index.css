@@ -788,3 +788,67 @@ body {
     max-width: 5.5rem;
   }
 }
+
+/* Section tabs */
+.tab-bar {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.85rem -1.5rem -0.85rem;
+  padding: 0 1.5rem;
+}
+
+.tab-link {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  text-decoration: none;
+  padding: 0.55rem 0.9rem;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.tab-link:hover {
+  color: var(--ink-primary);
+  background: var(--bg-subtle);
+}
+
+.tab-link.active,
+.tab-link[aria-selected='true'] {
+  color: var(--accent-navy);
+  border-bottom-color: var(--accent-navy);
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.essay-teaser {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.essay-teaser a {
+  color: var(--accent-navy);
+}
+
+@media (max-width: 720px) {
+  .tab-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+    margin: 1rem -1rem -1rem;
+    padding: 0 1rem;
+  }
+
+  .tab-link {
+    padding: 0.5rem 0.25rem;
+  }
+}

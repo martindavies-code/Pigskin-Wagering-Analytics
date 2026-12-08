@@ -1,5 +1,5 @@
 import { oddsInWords } from './lib/summary';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CANONICAL_TEAM_CODES,
   NFL_TEAMS,
@@ -28,6 +28,7 @@ import { parseGamesPayload } from './lib/validate';
 import { NarrativeSummary } from './components/NarrativeSummary';
 import { formatDecimalOdds, formatOdds, type OddsFormat } from './lib/oddsFormat';
 import { CLUB_GROUPS, findClubGroup } from './lib/clubGroups';
+import { TABS, tabFromHash, type TabId } from './lib/tabs';
 
 type ViewMode = 'league' | 'team';
 type VigPreset = '-105' | '-110' | '-115' | 'custom';
@@ -57,6 +58,40 @@ export function App() {
 
   const [viewMode, setViewMode] = useState<ViewMode>('league');
   const [selectedTeam, setSelectedTeam] = useState<string>('DEN');
+
+  // Section tabs, routed by location hash so each tab is linkable on GitHub Pages
+  const [tab, setTab] = useState<TabId>(() => tabFromHash(window.location.hash));
+  const tabRef = useRef(tab);
+  const tabAnchors = useRef<Array<HTMLAnchorElement | null>>([]);
+  const scrollByTab = useRef<Record<TabId, number>>({ analysis: 0, clubs: 0, essay: 0 });
+
+  const teamInspectorActive = tab === 'clubs' && viewMode === 'team';
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = tabFromHash(window.location.hash);
+      if (next !== tabRef.current) {
+        scrollByTab.current[tabRef.current] = window.scrollY;
+        tabRef.current = next;
+        setTab(next);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    const y = scrollByTab.current[tab] || 0;
+    requestAnimationFrame(() => window.scrollTo(0, y));
+    const label = TABS.find((t) => t.id === tab)?.label || 'Analysis';
+    document.title = `${label} — Pigskin Wagering Analytics`;
+  }, [tab]);
+
+  const goInspectTeam = (code: string) => {
+    setSelectedTeam(code);
+    setViewMode('team');
+    if (tabRef.current !== 'clubs') window.location.hash = '#/clubs';
+  };
 
   // Debounced live announcement
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
@@ -141,9 +176,9 @@ export function App() {
       includeNeutral,
       decimalOdds,
       stake: stake > 0 ? stake : 100,
-      clubGroup: viewMode === 'league' && clubGroup ? clubGroup : null,
+      clubGroup: !teamInspectorActive && clubGroup ? clubGroup : null,
     }),
-    [startPt, endPt, granularity, situational, includePlayoffs, includeNeutral, decimalOdds, stake, clubGroup, viewMode]
+    [startPt, endPt, granularity, situational, includePlayoffs, includeNeutral, decimalOdds, stake, clubGroup, teamInspectorActive]
   );
 
   const { teams, footnote, leagueAvgCurve } = useMemo(
@@ -162,18 +197,18 @@ export function App() {
   }, [teams]);
 
   const matrix = useMemo(
-    () => computeSituationalMatrix(games, analysisConfig, viewMode === 'team' ? selectedTeam : null),
-    [games, analysisConfig, viewMode, selectedTeam]
+    () => computeSituationalMatrix(games, analysisConfig, teamInspectorActive ? selectedTeam : null),
+    [games, analysisConfig, teamInspectorActive, selectedTeam]
   );
 
   const totals = useMemo(
-    () => computeTotals(games, analysisConfig, viewMode === 'team' ? selectedTeam : null),
-    [games, analysisConfig, viewMode, selectedTeam]
+    () => computeTotals(games, analysisConfig, teamInspectorActive ? selectedTeam : null),
+    [games, analysisConfig, teamInspectorActive, selectedTeam]
   );
 
   const moneyline = useMemo(
-    () => computeMoneyline(games, analysisConfig, viewMode === 'team' ? selectedTeam : null),
-    [games, analysisConfig, viewMode, selectedTeam]
+    () => computeMoneyline(games, analysisConfig, teamInspectorActive ? selectedTeam : null),
+    [games, analysisConfig, teamInspectorActive, selectedTeam]
   );
 
   // Debounced 300ms aria-live announcement
@@ -184,7 +219,7 @@ export function App() {
         granularity === 'season'
           ? `${startPt.season} to ${endPt.season}`
           : `${startPt.season} Week ${startPt.week} to ${endPt.season} Week ${endPt.week}`;
-      if (viewMode === 'team' && activeTeamStats) {
+      if (teamInspectorActive && activeTeamStats) {
         setLiveAnnouncement(
           `Updated ${NFL_TEAMS[activeTeamStats.team]?.fullName || activeTeamStats.team} for ${spanText}: ${activeTeamStats.wins}-${activeTeamStats.losses}-${activeTeamStats.pushes} ATS, net profit ${formatCurrency(activeTeamStats.netProfit)}.`
         );
@@ -195,7 +230,7 @@ export function App() {
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [teams, viewMode, activeTeamStats, topTeam, startPt, endPt, granularity, footnote.totalGamesInWindow]);
+  }, [teams, teamInspectorActive, activeTeamStats, topTeam, startPt, endPt, granularity, footnote.totalGamesInWindow]);
 
   const latestSeasonLabel =
     availablePoints.length > 0 ? availablePoints[availablePoints.length - 1].season : 2026;
@@ -226,7 +261,7 @@ export function App() {
       : `${startPt.season} week ${startPt.week} to ${endPt.season} week ${endPt.week}`;
   const oddsLabel = formatDecimalOdds(decimalOdds, oddsFormat);
 
-  const kpiTeam = viewMode === 'team' ? activeTeamStats : topTeam;
+  const kpiTeam = teamInspectorActive ? activeTeamStats : topTeam;
   const units = kpiTeam && stake > 0 ? kpiTeam.netProfit / stake : 0;
 
   return (
@@ -325,7 +360,7 @@ export function App() {
             </div>
           </div>
 
-          {viewMode === 'league' && (
+          {!teamInspectorActive && (
           <div className="controls-row">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
               <label htmlFor="club-group-select" style={{ fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
@@ -437,6 +472,7 @@ export function App() {
                 Hatched bars
               </label>
 
+              {tab === 'clubs' && (
               <div className="seg-group" role="group" aria-label="View Mode">
                 <button
                   type="button"
@@ -455,9 +491,42 @@ export function App() {
                   Team Inspector
                 </button>
               </div>
+              )}
             </div>
           </div>
         </div>
+
+        <nav className="tab-bar" role="tablist" aria-label="Site sections">
+          {TABS.map((t, i) => (
+            <a
+              key={t.id}
+              ref={(el) => {
+                tabAnchors.current[i] = el;
+              }}
+              href={t.hash}
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls={`panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
+              className={`tab-link ${tab === t.id ? 'active' : ''}`}
+              onKeyDown={(e) => {
+                let next = -1;
+                if (e.key === 'ArrowRight') next = (i + 1) % TABS.length;
+                else if (e.key === 'ArrowLeft') next = (i - 1 + TABS.length) % TABS.length;
+                else if (e.key === 'Home') next = 0;
+                else if (e.key === 'End') next = TABS.length - 1;
+                if (next >= 0) {
+                  e.preventDefault();
+                  tabAnchors.current[next]?.focus();
+                  window.location.hash = TABS[next].hash;
+                }
+              }}
+            >
+              {t.label}
+            </a>
+          ))}
+        </nav>
       </div>
 
       <main className="main-content">
@@ -490,9 +559,11 @@ export function App() {
 
         {!loading && !error && (
           <>
+            {tab === 'analysis' && (
+            <section role="tabpanel" id="panel-analysis" aria-labelledby="tab-analysis" className="tab-panel">
             <NarrativeSummary
               input={{
-                mode: viewMode,
+                mode: 'league',
                 spanText,
                 situational,
                 includePlayoffs,
@@ -509,6 +580,10 @@ export function App() {
                 clubGroup: analysisConfig.clubGroup,
               }}
             />
+
+            <p className="essay-teaser">
+              <a href="#/essay">Read the essay: what the closing lines say, in plain English →</a>
+            </p>
 
             {/* KPI Summary Strip */}
             <section className="kpi-grid" aria-label="Key Performance Indicators">
@@ -601,17 +676,6 @@ export function App() {
               </div>
             </section>
 
-            {viewMode === 'league' ? (
-              <>
-                <LeagueTable
-                  teams={teams}
-                  breakEvenPct={breakEvenPct}
-                  highContrast={highContrast}
-                  onSelectTeam={(code) => {
-                    setSelectedTeam(code);
-                    setViewMode('team');
-                  }}
-                />
                 <SituationalMatrixView
                   matrix={matrix}
                   teamLabel="League-Wide Aggregate"
@@ -623,10 +687,7 @@ export function App() {
                   teamLabel="League-Wide"
                   breakEvenPct={breakEvenPct}
                   oddsLabel={oddsLabel}
-                  onSelectTeam={(code) => {
-                    setSelectedTeam(code);
-                    setViewMode('team');
-                  }}
+                  onSelectTeam={goInspectTeam}
                 />
                 <MoneylinePanel
                   result={moneyline}
@@ -634,14 +695,43 @@ export function App() {
                   teamLabel="League-Wide"
                   oddsFormat={oddsFormat}
                   hideTotal={situational === 'all' && !analysisConfig.clubGroup}
-                  onSelectTeam={(code) => {
-                    setSelectedTeam(code);
-                    setViewMode('team');
-                  }}
+                  onSelectTeam={goInspectTeam}
+                />
+            </section>
+            )}
+
+            {tab === 'clubs' && (
+            <section role="tabpanel" id="panel-clubs" aria-labelledby="tab-clubs" className="tab-panel">
+            {viewMode === 'league' ? (
+              <>
+                <LeagueTable
+                  teams={teams}
+                  breakEvenPct={breakEvenPct}
+                  highContrast={highContrast}
+                  onSelectTeam={goInspectTeam}
                 />
               </>
             ) : (
               <>
+                <NarrativeSummary
+                  input={{
+                    mode: 'team',
+                    spanText,
+                    situational,
+                    includePlayoffs,
+                    includeNeutral,
+                    oddsLabel,
+                    breakEvenPct,
+                    stake: analysisConfig.stake,
+                    totalGames: footnote.totalGamesInWindow,
+                    teams,
+                    selectedTeam,
+                    matrix,
+                    totals,
+                    moneyline,
+                    clubGroup: analysisConfig.clubGroup,
+                  }}
+                />
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
                   <div className="team-picker">
                     <button
@@ -697,8 +787,14 @@ export function App() {
                 />
               </>
             )}
+            </section>
+            )}
 
+            {tab === 'essay' && (
+            <section role="tabpanel" id="panel-essay" aria-labelledby="tab-essay" className="tab-panel">
             <EditorialEssay games={games} oddsFormat={oddsFormat} />
+            </section>
+            )}
           </>
         )}
       </main>
