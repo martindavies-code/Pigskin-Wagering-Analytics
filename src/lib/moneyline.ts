@@ -47,6 +47,8 @@ export interface MoneylineResult {
   /** Games in the window that pass the filters, with or without a moneyline. */
   gamesInWindow: number;
   gamesWithPrice: number;
+  /** Priced games with no clear favourite: equal prices, a pick'em spread, or the spread and moneyline name different favourites. */
+  pickemGames: number;
   clubs: MoneylineTeam[];
   aggregate: MoneylineStats;
   favourites: MoneylineStats;
@@ -128,8 +130,7 @@ export function finishMoneyline(acc: Acc): MoneylineStats {
  * record is a flat stake on that club in every game it played that passes the filters, at the
  * actual closing moneyline (not the selected odds). A tie returns the stake. Games without a
  * moneyline in the data (nothing before 2006) are left out. The league aggregate pools every
- * qualifying side, so with the "all games" split it backs both teams in every game, which
- * shows the bookmaker's margin.
+ * qualifying side.
  */
 export function computeMoneyline(
   games: GameRecord[],
@@ -150,6 +151,7 @@ export function computeMoneyline(
   const bucketAcc = PRICE_BUCKETS.map(() => newAcc());
   let gamesInWindow = 0;
   let gamesWithPrice = 0;
+  let pickemGames = 0;
 
   for (const g of games) {
     if (!includePlayoffs && g.game_type !== 'REG') continue;
@@ -178,8 +180,14 @@ export function computeMoneyline(
 
     const homeOutcome: 'W' | 'L' | 'T' = g.result > 0 ? 'W' : g.result < 0 ? 'L' : 'T';
     const awayOutcome: 'W' | 'L' | 'T' = homeOutcome === 'W' ? 'L' : homeOutcome === 'L' ? 'W' : 'T';
-    const homeIsFav = g.home_moneyline < g.away_moneyline;
-    const awayIsFav = g.away_moneyline < g.home_moneyline;
+    // A favourite needs the spread and the moneyline to agree. Equal prices, a 0 spread, or opposite
+    // favourites mean the game is a pick'em: it still counts in every other split, but is neither
+    // favourite nor underdog here, so this panel never contradicts the spread-based filter.
+    const mlHomeFav = g.home_moneyline < g.away_moneyline;
+    const mlAwayFav = g.away_moneyline < g.home_moneyline;
+    const homeIsFav = mlHomeFav && g.spread_line > 0;
+    const awayIsFav = mlAwayFav && g.spread_line < 0;
+    if (!homeIsFav && !awayIsFav) pickemGames++;
 
     const bet = (team: string, side: 'home' | 'road', ml: number, other: number, out: 'W' | 'L' | 'T', isFav: boolean, isDog: boolean) => {
       const a = clubAcc.get(team);
@@ -199,6 +207,7 @@ export function computeMoneyline(
   return {
     gamesInWindow,
     gamesWithPrice,
+    pickemGames,
     clubs: [...clubAcc.entries()].map(([team, a]) => ({ team, ...finishMoneyline(a) })),
     aggregate: finishMoneyline(agg),
     favourites: finishMoneyline(fav),

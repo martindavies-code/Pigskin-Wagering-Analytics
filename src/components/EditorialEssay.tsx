@@ -354,11 +354,10 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
             ? 'The prices were well calibrated, which is why the rent is still due.'
             : 'The prices were off by a visible margin, but not enough to beat the rent.'}{' '}
           A flat £100 on every favourite returned {signed(f.mlAll.favourites.roiPct)}%, on every underdog{' '}
-          {signed(f.mlAll.underdogs.roiPct)}%. Back both sides of every game and you lose{' '}
-          {Math.abs(f.mlAll.aggregate.roiPct).toFixed(1)}%: about £{Math.abs(f.mlAll.aggregate.roiPct).toFixed(2)} of every £100 staked, the
-          bookmaker&apos;s margin on the moneyline{' '}
-          ({Math.abs(f.mlAll.aggregate.roiPct) < Math.abs(f.coinFlipLoss) ? 'a thinner bite' : 'a bigger bite'} than the £
-          {Math.abs(f.coinFlipLoss).toFixed(2)} a coin-flipper loses per £100 at -110 on the spread).
+          {signed(f.mlAll.underdogs.roiPct)}%. Both lose, and for the same reason: the bookmaker&apos;s margin is built into the
+          price of each side. A favourite here means the team the spread and the moneyline agree on. The{' '}
+          {f.mlAll.pickemGames.toLocaleString('en-GB')} games where they do not, or where both sides carry the same price, are
+          pick&apos;ems and are left out of both groups.
         </p>
         <ul>
           <li>
