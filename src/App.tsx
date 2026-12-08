@@ -26,6 +26,7 @@ import { MoneylinePanel } from './components/MoneylinePanel';
 import { computeMoneyline } from './lib/moneyline';
 import { parseGamesPayload } from './lib/validate';
 import { NarrativeSummary } from './components/NarrativeSummary';
+import { formatDecimalOdds, formatOdds, type OddsFormat } from './lib/oddsFormat';
 import { CLUB_GROUPS, findClubGroup } from './lib/clubGroups';
 
 type ViewMode = 'league' | 'team';
@@ -51,6 +52,7 @@ export function App() {
 
   const [vigPreset, setVigPreset] = useState<VigPreset>('-110');
   const [customDecimal, setCustomDecimal] = useState(1.9091);
+  const [oddsFormat, setOddsFormat] = useState<OddsFormat>('american');
   const [stake, setStake] = useState(100);
 
   const [viewMode, setViewMode] = useState<ViewMode>('league');
@@ -222,7 +224,7 @@ export function App() {
         ? `${startPt.season} season`
         : `${startPt.season}–${endPt.season} seasons`
       : `${startPt.season} week ${startPt.week} to ${endPt.season} week ${endPt.week}`;
-  const oddsLabel = vigPreset === 'custom' ? `decimal ${decimalOdds.toFixed(2)}` : vigPreset;
+  const oddsLabel = formatDecimalOdds(decimalOdds, oddsFormat);
 
   const kpiTeam = viewMode === 'team' ? activeTeamStats : topTeam;
   const units = kpiTeam && stake > 0 ? kpiTeam.netProfit / stake : 0;
@@ -239,7 +241,7 @@ export function App() {
             <h1 className="masthead-title">Pigskin Wagering Analytics</h1>
           </div>
           <div className="masthead-meta">
-            Data: nflverse schedule &amp; closing lines · Odds {vigPreset === 'custom' ? `${decimalOdds.toFixed(2)} dec` : vigPreset} · Break-even{' '}
+            Data: nflverse schedule &amp; closing lines · Odds {oddsLabel} · Break-even{' '}
             <span className="tabular-nums">{breakEvenPct.toFixed(2)}%</span>
           </div>
         </div>
@@ -273,10 +275,10 @@ export function App() {
                 value={vigPreset}
                 onChange={(e) => setVigPreset(e.target.value as VigPreset)}
               >
-                <option value="-105">-105 (1.952)</option>
-                <option value="-110">-110 (1.909)</option>
-                <option value="-115">-115 (1.870)</option>
-                <option value="custom">Custom</option>
+                <option value="-105">{formatOdds(-105, oddsFormat)}</option>
+                <option value="-110">{formatOdds(-110, oddsFormat)}</option>
+                <option value="-115">{formatOdds(-115, oddsFormat)}</option>
+                <option value="custom">Custom (decimal)</option>
               </select>
 
               {vigPreset === 'custom' && (
@@ -292,6 +294,20 @@ export function App() {
                   onChange={(e) => setCustomDecimal(Number(e.target.value))}
                 />
               )}
+
+              <label htmlFor="odds-format-select" style={{ fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
+                Format:
+              </label>
+              <select
+                id="odds-format-select"
+                className="select-control"
+                value={oddsFormat}
+                onChange={(e) => setOddsFormat(e.target.value as OddsFormat)}
+              >
+                <option value="american">American</option>
+                <option value="decimal">Decimal</option>
+                <option value="fractional">Fractional</option>
+              </select>
 
               <label htmlFor="stake-input" style={{ fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
                 Stake (£):
@@ -606,6 +622,7 @@ export function App() {
                   mode="league"
                   teamLabel="League-Wide"
                   breakEvenPct={breakEvenPct}
+                  oddsLabel={oddsLabel}
                   onSelectTeam={(code) => {
                     setSelectedTeam(code);
                     setViewMode('team');
@@ -615,6 +632,7 @@ export function App() {
                   result={moneyline}
                   mode="league"
                   teamLabel="League-Wide"
+                  oddsFormat={oddsFormat}
                   hideTotal={situational === 'all' && !analysisConfig.clubGroup}
                   onSelectTeam={(code) => {
                     setSelectedTeam(code);
@@ -669,16 +687,18 @@ export function App() {
                   mode="team"
                   teamLabel={NFL_TEAMS[selectedTeam]?.fullName || selectedTeam}
                   breakEvenPct={breakEvenPct}
+                  oddsLabel={oddsLabel}
                 />
                 <MoneylinePanel
                   result={moneyline}
                   mode="team"
                   teamLabel={NFL_TEAMS[selectedTeam]?.fullName || selectedTeam}
+                  oddsFormat={oddsFormat}
                 />
               </>
             )}
 
-            <EditorialEssay games={games} />
+            <EditorialEssay games={games} oddsFormat={oddsFormat} />
           </>
         )}
       </main>

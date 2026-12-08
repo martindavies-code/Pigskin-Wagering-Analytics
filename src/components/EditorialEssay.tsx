@@ -12,6 +12,7 @@ import { computeTotals } from '../lib/totals';
 import { computeMoneyline } from '../lib/moneyline';
 import { oddsInWords } from '../lib/summary';
 import { computeRecordBooks } from '../lib/records';
+import { formatOdds, type OddsFormat } from '../lib/oddsFormat';
 import { CLUB_GROUPS } from '../lib/clubGroups';
 import {
   SEARCH_SPLITS,
@@ -24,6 +25,8 @@ import {
 
 interface EditorialEssayProps {
   games: GameRecord[];
+  /** How prices quoted in the essay are displayed. */
+  oddsFormat: OddsFormat;
 }
 
 const STAKE = 100;
@@ -49,7 +52,8 @@ function pts(val: number): string {
   return Number.isInteger(val) ? String(val) : val.toFixed(1);
 }
 
-export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
+export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games, oddsFormat }) => {
+  const priceFmt = (american: number) => formatOdds(american, oddsFormat);
   // The 252-combination search runs after first paint, one club group at a time, so it never
   // blocks the tables. The section below appears once the numbers are ready.
   const [search, setSearch] = useState<ComboSearchSummary | null>(null);
@@ -268,7 +272,7 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
         </p>
         <p>
           Most football bettors believe they can spot a soft number. The point spread exists to
-          cure them of it. At the standard -110 (decimal 1.91) a bettor has to win {f.be.toFixed(2)}%
+          cure them of it. At the standard {priceFmt(-110)} a bettor has to win {f.be.toFixed(2)}%
           of decided games just to break even. Put differently: of every 100 bets, 52 or 53
           must win before the bookmaker has been beaten at all. A bettor who picks sides by
           flipping a coin wins about 50 of them, and loses roughly £{Math.abs(f.coinFlipLoss).toFixed(2)} of every £100 staked. That gap is the
@@ -357,7 +361,7 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
             : 'One side of the market clears break-even: '}
           backing every over returned{' '}
           {signed(f.totAll.aggregate.overRoiPct)}% on money staked, and every under{' '}
-          {signed(f.totAll.aggregate.underRoiPct)}%, both priced at the same -110 (the dataset
+          {signed(f.totAll.aggregate.underRoiPct)}%, both priced at the same {priceFmt(-110)} (the dataset
           carries one closing total per game, not its own odds).
         </p>
         <ul>
@@ -417,9 +421,9 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
         </p>
         <ul>
           <li>
-            <strong>The price band matters:</strong> heavy favourites (-300 or shorter) won{' '}
+            <strong>The price band matters:</strong> heavy favourites ({priceFmt(-300)} or shorter) won{' '}
             {f.mlHeavy.winPct.toFixed(1)}% against {f.mlHeavy.expectedPct.toFixed(1)}% priced, and returned{' '}
-            {signed(f.mlHeavy.roiPct)}%. Long shots (+300 or longer) won {f.mlLong.winPct.toFixed(1)}% against{' '}
+            {signed(f.mlHeavy.roiPct)}%. Long shots ({priceFmt(300)} or longer) won {f.mlLong.winPct.toFixed(1)}% against{' '}
             {f.mlLong.expectedPct.toFixed(1)}% priced, and returned {signed(f.mlLong.roiPct)}%.{' '}
             {f.mlLong.roiPct < f.mlHeavy.roiPct
               ? 'Long shots were the most expensive bets to hold. '
@@ -490,7 +494,7 @@ export const EditorialEssay: React.FC<EditorialEssayProps> = ({ games }) => {
                 <>
                   {' '}
                   The longest-priced winner on the moneyline: {name(f.records.biggestMoneylineUpset.team)},{' '}
-                  +{f.records.biggestMoneylineUpset.moneyline}{' '}
+                  {priceFmt(f.records.biggestMoneylineUpset.moneyline)}{' '}
                   {f.records.biggestMoneylineUpset.teamHome ? 'at home to' : 'at'}{' '}
                   {name(f.records.biggestMoneylineUpset.opponent)} in week{' '}
                   {f.records.biggestMoneylineUpset.week} of {f.records.biggestMoneylineUpset.season}.

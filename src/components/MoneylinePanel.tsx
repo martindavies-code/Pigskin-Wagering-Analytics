@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { NFL_TEAMS } from '../types/nfl';
 import { formatCurrency } from '../lib/analytics';
 import type { MoneylineResult, MoneylineStats } from '../lib/moneyline';
+import { priceBandLabel, type OddsFormat } from '../lib/oddsFormat';
 
 interface MoneylinePanelProps {
   result: MoneylineResult;
@@ -9,6 +10,7 @@ interface MoneylinePanelProps {
   teamLabel: string;
   /** League view with every game: the pooled total backs both sides of each game, which says nothing, so hide it. */
   hideTotal?: boolean;
+  oddsFormat: OddsFormat;
   onSelectTeam?: (code: string) => void;
 }
 
@@ -21,7 +23,7 @@ const profitClass = (n: number) => (n > 0.005 ? 'pos' : n < -0.005 ? 'neg' : 'ne
 const money0 = (n: number) => formatCurrency(Math.round(n)).replace(/\.00$/, '');
 const pctOrDash = (t: MoneylineStats) => (t.wins + t.losses > 0 ? `${t.winPct.toFixed(1)}%` : '\u2014');
 
-export const MoneylinePanel: React.FC<MoneylinePanelProps> = ({ result, mode, teamLabel, hideTotal, onSelectTeam }) => {
+export const MoneylinePanel: React.FC<MoneylinePanelProps> = ({ result, mode, teamLabel, hideTotal, oddsFormat, onSelectTeam }) => {
   const [sortKey, setSortKey] = useState<SortKey>('profit');
   const [asc, setAsc] = useState(false);
   const a = result.aggregate;
@@ -131,8 +133,8 @@ export const MoneylinePanel: React.FC<MoneylinePanelProps> = ({ result, mode, te
                 {result.buckets
                   .filter((b) => b.bets > 0)
                   .map((b) => (
-                    <tr key={b.label} style={{ cursor: 'default' }}>
-                      <td>{b.label}</td>
+                    <tr key={b.id} style={{ cursor: 'default' }}>
+                      <td>{priceBandLabel(b.id, oddsFormat)}</td>
                       <td className="num tabular-nums hide-sm">{rec(b)}</td>
                       <td className="num tabular-nums">{pctOrDash(b)}</td>
                       <td className="num tabular-nums">{b.expectedPct.toFixed(1)}%</td>
