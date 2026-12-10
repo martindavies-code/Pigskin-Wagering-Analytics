@@ -51,7 +51,7 @@ export function App() {
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
   useEffect(() => {
-    fetch('/data/games.json')
+    fetch(`${import.meta.env.BASE_URL}data/games.json`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
