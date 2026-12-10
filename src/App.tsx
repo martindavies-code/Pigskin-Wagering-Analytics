@@ -1,5 +1,4 @@
-import { oddsInWords } from './lib/summary';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CANONICAL_TEAM_CODES,
   NFL_TEAMS,
@@ -20,15 +19,6 @@ import { LeagueTable } from './components/LeagueTable';
 import { BankrollChart } from './components/BankrollChart';
 import { SituationalMatrixView } from './components/SituationalMatrixView';
 import { EditorialEssay } from './components/EditorialEssay';
-import { TotalsPanel } from './components/TotalsPanel';
-import { computeTotals } from './lib/totals';
-import { MoneylinePanel } from './components/MoneylinePanel';
-import { computeMoneyline } from './lib/moneyline';
-import { parseGamesPayload } from './lib/validate';
-import { NarrativeSummary } from './components/NarrativeSummary';
-import { formatDecimalOdds, formatOdds, type OddsFormat } from './lib/oddsFormat';
-import { CLUB_GROUPS, findClubGroup } from './lib/clubGroups';
-import { TABS, tabFromHash, type TabId } from './lib/tabs';
 
 type ViewMode = 'league' | 'team';
 type VigPreset = '-105' | '-110' | '-115' | 'custom';
@@ -46,78 +36,35 @@ export function App() {
 
   const [situational, setSituational] = useState<SituationalFilter>('all');
   const [favDogSub, setFavDogSub] = useState<'all_fav' | 'all_dog'>('all_fav');
-  const [clubGroup, setClubGroup] = useState<string>('');
   const [includePlayoffs, setIncludePlayoffs] = useState(false);
   const [includeNeutral, setIncludeNeutral] = useState(true);
   const [highContrast, setHighContrast] = useState(false);
 
   const [vigPreset, setVigPreset] = useState<VigPreset>('-110');
   const [customDecimal, setCustomDecimal] = useState(1.9091);
-  const [oddsFormat, setOddsFormat] = useState<OddsFormat>('american');
   const [stake, setStake] = useState(100);
 
   const [viewMode, setViewMode] = useState<ViewMode>('league');
   const [selectedTeam, setSelectedTeam] = useState<string>('DEN');
 
-  // Section tabs, routed by location hash so each tab is linkable on GitHub Pages
-  const [tab, setTab] = useState<TabId>(() => tabFromHash(window.location.hash));
-  const tabRef = useRef(tab);
-  const tabAnchors = useRef<Array<HTMLAnchorElement | null>>([]);
-  const scrollByTab = useRef<Record<TabId, number>>({ analysis: 0, clubs: 0, essay: 0 });
-
-  const teamInspectorActive = tab === 'clubs' && viewMode === 'team';
-
-  useEffect(() => {
-    const onHashChange = () => {
-      const next = tabFromHash(window.location.hash);
-      if (next !== tabRef.current) {
-        scrollByTab.current[tabRef.current] = window.scrollY;
-        tabRef.current = next;
-        setTab(next);
-      }
-    };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
-
-  useEffect(() => {
-    const y = scrollByTab.current[tab] || 0;
-    requestAnimationFrame(() => window.scrollTo(0, y));
-    const label = TABS.find((t) => t.id === tab)?.label || 'Analysis';
-    document.title = `${label} — Pigskin Wagering Analytics`;
-  }, [tab]);
-
-  const goInspectTeam = (code: string) => {
-    setSelectedTeam(code);
-    setViewMode('team');
-    if (tabRef.current !== 'clubs') window.location.hash = '#/clubs';
-  };
-
   // Debounced live announcement
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
-  const [reloadKey, setReloadKey] = useState(0);
-
   useEffect(() => {
-    const controller = new AbortController();
-    fetch(`${import.meta.env.BASE_URL}data/games.json`, { signal: controller.signal })
+    fetch('/data/games.json')
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
       })
-      .then((data: unknown) => {
-        const { games: parsed } = parseGamesPayload(data);
-        setGames(parsed);
-        setError(null);
+      .then((data: GameRecord[]) => {
+        setGames(data);
         setLoading(false);
       })
       .catch((err) => {
-        if (controller.signal.aborted) return;
         setError(err.message || 'Failed to load games dataset');
         setLoading(false);
       });
-    return () => controller.abort();
-  }, [reloadKey]);
+  }, []);
 
   const availablePoints = useMemo<TimePoint[]>(() => {
     if (games.length === 0) return [];
@@ -157,14 +104,8 @@ export function App() {
 
   const breakEvenPct = useMemo(() => breakEvenRate(decimalOdds), [decimalOdds]);
 
-  const startPt = useMemo(
-    () => availablePoints[startIdx] || { season: 2026, week: 1 },
-    [availablePoints, startIdx]
-  );
-  const endPt = useMemo(
-    () => availablePoints[endIdx] || { season: 2026, week: 13 },
-    [availablePoints, endIdx]
-  );
+  const startPt = availablePoints[startIdx] || { season: 2026, week: 1 };
+  const endPt = availablePoints[endIdx] || { season: 2026, week: 13 };
 
   const analysisConfig = useMemo(
     () => ({
@@ -176,9 +117,8 @@ export function App() {
       includeNeutral,
       decimalOdds,
       stake: stake > 0 ? stake : 100,
-      clubGroup: !teamInspectorActive && clubGroup ? clubGroup : null,
     }),
-    [startPt, endPt, granularity, situational, includePlayoffs, includeNeutral, decimalOdds, stake, clubGroup, teamInspectorActive]
+    [startPt, endPt, granularity, situational, includePlayoffs, includeNeutral, decimalOdds, stake]
   );
 
   const { teams, footnote, leagueAvgCurve } = useMemo(
@@ -197,18 +137,8 @@ export function App() {
   }, [teams]);
 
   const matrix = useMemo(
-    () => computeSituationalMatrix(games, analysisConfig, teamInspectorActive ? selectedTeam : null),
-    [games, analysisConfig, teamInspectorActive, selectedTeam]
-  );
-
-  const totals = useMemo(
-    () => computeTotals(games, analysisConfig, teamInspectorActive ? selectedTeam : null),
-    [games, analysisConfig, teamInspectorActive, selectedTeam]
-  );
-
-  const moneyline = useMemo(
-    () => computeMoneyline(games, analysisConfig, teamInspectorActive ? selectedTeam : null),
-    [games, analysisConfig, teamInspectorActive, selectedTeam]
+    () => computeSituationalMatrix(games, analysisConfig, viewMode === 'team' ? selectedTeam : null),
+    [games, analysisConfig, viewMode, selectedTeam]
   );
 
   // Debounced 300ms aria-live announcement
@@ -219,7 +149,7 @@ export function App() {
         granularity === 'season'
           ? `${startPt.season} to ${endPt.season}`
           : `${startPt.season} Week ${startPt.week} to ${endPt.season} Week ${endPt.week}`;
-      if (teamInspectorActive && activeTeamStats) {
+      if (viewMode === 'team' && activeTeamStats) {
         setLiveAnnouncement(
           `Updated ${NFL_TEAMS[activeTeamStats.team]?.fullName || activeTeamStats.team} for ${spanText}: ${activeTeamStats.wins}-${activeTeamStats.losses}-${activeTeamStats.pushes} ATS, net profit ${formatCurrency(activeTeamStats.netProfit)}.`
         );
@@ -230,10 +160,7 @@ export function App() {
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [teams, teamInspectorActive, activeTeamStats, topTeam, startPt, endPt, granularity, footnote.totalGamesInWindow]);
-
-  const latestSeasonLabel =
-    availablePoints.length > 0 ? availablePoints[availablePoints.length - 1].season : 2026;
+  }, [teams, viewMode, activeTeamStats, topTeam, startPt, endPt, granularity, footnote.totalGamesInWindow]);
 
   const handlePreset = (preset: '2026' | 'last3' | 'last5' | 'since2002') => {
     if (availablePoints.length === 0) return;
@@ -253,15 +180,7 @@ export function App() {
     setSituational(mode);
   };
 
-  const spanText =
-    granularity === 'season'
-      ? startPt.season === endPt.season
-        ? `${startPt.season} season`
-        : `${startPt.season}–${endPt.season} seasons`
-      : `${startPt.season} week ${startPt.week} to ${endPt.season} week ${endPt.week}`;
-  const oddsLabel = formatDecimalOdds(decimalOdds, oddsFormat);
-
-  const kpiTeam = teamInspectorActive ? activeTeamStats : topTeam;
+  const kpiTeam = viewMode === 'team' ? activeTeamStats : topTeam;
   const units = kpiTeam && stake > 0 ? kpiTeam.netProfit / stake : 0;
 
   return (
@@ -269,14 +188,18 @@ export function App() {
       <header className="masthead">
         <div className="masthead-inner">
           <div>
-            <div className="masthead-kicker">
-              NFL Against-The-Spread Ledger ·{' '}
-              {availablePoints.length > 0 ? `${availablePoints[0].season}–${latestSeasonLabel}` : '…'}
-            </div>
+            <div className="masthead-kicker">NFL Against-The-Spread Ledger · 1999–2026</div>
             <h1 className="masthead-title">Pigskin Wagering Analytics</h1>
           </div>
+          <nav className="masthead-nav" aria-label="Page sections">
+            <a href="#summary">01 Summary</a>
+            <a href="#ledger">02 {viewMode === 'league' ? 'League Ledger' : 'Bankroll Curve'}</a>
+            <a href="#splits">03 Situational Splits</a>
+            <a href="#editorial">04 Editorial</a>
+            <a href="#methodology">05 Methodology</a>
+          </nav>
           <div className="masthead-meta">
-            Data: nflverse schedule &amp; closing lines · Odds {oddsLabel} · Break-even{' '}
+            nflverse closing lines · Vig {vigPreset === 'custom' ? `${decimalOdds.toFixed(2)} dec` : vigPreset} · Break-even{' '}
             <span className="tabular-nums">{breakEvenPct.toFixed(2)}%</span>
           </div>
         </div>
@@ -302,7 +225,7 @@ export function App() {
 
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
               <label htmlFor="vig-select" style={{ fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
-                Odds:
+                Vig:
               </label>
               <select
                 id="vig-select"
@@ -310,10 +233,10 @@ export function App() {
                 value={vigPreset}
                 onChange={(e) => setVigPreset(e.target.value as VigPreset)}
               >
-                <option value="-105">{formatOdds(-105, oddsFormat)}</option>
-                <option value="-110">{formatOdds(-110, oddsFormat)}</option>
-                <option value="-115">{formatOdds(-115, oddsFormat)}</option>
-                <option value="custom">Custom (decimal)</option>
+                <option value="-105">-105 (1.952)</option>
+                <option value="-110">-110 (1.909)</option>
+                <option value="-115">-115 (1.870)</option>
+                <option value="custom">Custom</option>
               </select>
 
               {vigPreset === 'custom' && (
@@ -329,20 +252,6 @@ export function App() {
                   onChange={(e) => setCustomDecimal(Number(e.target.value))}
                 />
               )}
-
-              <label htmlFor="odds-format-select" style={{ fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
-                Format:
-              </label>
-              <select
-                id="odds-format-select"
-                className="select-control"
-                value={oddsFormat}
-                onChange={(e) => setOddsFormat(e.target.value as OddsFormat)}
-              >
-                <option value="american">American</option>
-                <option value="decimal">Decimal</option>
-                <option value="fractional">Fractional</option>
-              </select>
 
               <label htmlFor="stake-input" style={{ fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
                 Stake (£):
@@ -360,36 +269,8 @@ export function App() {
             </div>
           </div>
 
-          {!teamInspectorActive && (
-          <div className="controls-row">
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
-              <label htmlFor="club-group-select" style={{ fontSize: '0.8125rem', color: 'var(--ink-secondary)' }}>
-                Club group:
-              </label>
-              <select
-                id="club-group-select"
-                className="select-control"
-                value={clubGroup}
-                onChange={(e) => setClubGroup(e.target.value)}
-              >
-                <option value="">All 32 clubs</option>
-                {CLUB_GROUPS.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.label} ({g.teams.length})
-                  </option>
-                ))}
-              </select>
-              {findClubGroup(clubGroup) && (
-                <span style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)', flexBasis: '100%' }}>
-                  {findClubGroup(clubGroup)?.note} Only bets on these clubs are counted, in every panel.
-                </span>
-              )}
-            </div>
-          </div>
-          )}
-
           <div className="controls-row" style={{ justifyContent: 'space-between' }}>
-            <div className="split-row">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem' }}>
               <div className="seg-group" role="group" aria-label="Situational Split Filter">
                 {[
                   { id: 'all', label: 'All Games' },
@@ -444,7 +325,7 @@ export function App() {
               )}
             </div>
 
-            <div className="toggle-row">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.85rem', fontSize: '0.8125rem' }}>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
@@ -469,10 +350,9 @@ export function App() {
                   checked={highContrast}
                   onChange={(e) => setHighContrast(e.target.checked)}
                 />
-                Hatched bars
+                Hatch Bars
               </label>
 
-              {tab === 'clubs' && (
               <div className="seg-group" role="group" aria-label="View Mode">
                 <button
                   type="button"
@@ -491,42 +371,9 @@ export function App() {
                   Team Inspector
                 </button>
               </div>
-              )}
             </div>
           </div>
         </div>
-
-        <nav className="tab-bar" role="tablist" aria-label="Site sections">
-          {TABS.map((t, i) => (
-            <a
-              key={t.id}
-              ref={(el) => {
-                tabAnchors.current[i] = el;
-              }}
-              href={t.hash}
-              role="tab"
-              id={`tab-${t.id}`}
-              aria-selected={tab === t.id}
-              aria-controls={`panel-${t.id}`}
-              tabIndex={tab === t.id ? 0 : -1}
-              className={`tab-link ${tab === t.id ? 'active' : ''}`}
-              onKeyDown={(e) => {
-                let next = -1;
-                if (e.key === 'ArrowRight') next = (i + 1) % TABS.length;
-                else if (e.key === 'ArrowLeft') next = (i - 1 + TABS.length) % TABS.length;
-                else if (e.key === 'Home') next = 0;
-                else if (e.key === 'End') next = TABS.length - 1;
-                if (next >= 0) {
-                  e.preventDefault();
-                  tabAnchors.current[next]?.focus();
-                  window.location.hash = TABS[next].hash;
-                }
-              }}
-            >
-              {t.label}
-            </a>
-          ))}
-        </nav>
       </div>
 
       <main className="main-content">
@@ -542,53 +389,23 @@ export function App() {
 
         {error && (
           <div className="panel neg" role="alert">
-            Error loading dataset: {error}{' '}
-            <button
-              type="button"
-              className="seg-btn"
-              onClick={() => {
-                setError(null);
-                setLoading(true);
-                setReloadKey((k) => k + 1);
-              }}
-            >
-              Try again
-            </button>
+            Error loading dataset: {error}
           </div>
         )}
 
         {!loading && !error && (
           <>
-            {tab === 'analysis' && (
-            <section role="tabpanel" id="panel-analysis" aria-labelledby="tab-analysis" className="tab-panel">
-            <NarrativeSummary
-              input={{
-                mode: 'league',
-                spanText,
-                situational,
-                includePlayoffs,
-                includeNeutral,
-                oddsLabel,
-                breakEvenPct,
-                stake: analysisConfig.stake,
-                totalGames: footnote.totalGamesInWindow,
-                teams,
-                selectedTeam,
-                matrix,
-                totals,
-                moneyline,
-                clubGroup: analysisConfig.clubGroup,
-              }}
-            />
-
-            <p className="essay-teaser">
-              <a href="#/essay">Read the essay: what the closing lines say, in plain English →</a>
-            </p>
-
-            {/* KPI Summary Strip */}
-            <section className="kpi-grid" aria-label="Key Performance Indicators">
+            {/* Section 01: Executive Summary */}
+            <section id="summary" className="section-block" aria-label="Executive Summary">
+              <div className="section-header">
+                <div>
+                  <div className="section-kicker">Section 01 · Executive Summary</div>
+                  <h2 className="section-heading">Window &amp; Headline Performance</h2>
+                </div>
+              </div>
+              <div className="kpi-grid" aria-label="Key Performance Indicators">
               <div className="kpi-card">
-                <div className="kpi-label">Selected window</div>
+                <div className="kpi-label">Selected Span &amp; Sample</div>
                 <div className="kpi-value tabular-nums">
                   {granularity === 'season'
                     ? startPt.season === endPt.season
@@ -609,7 +426,7 @@ export function App() {
 
               <div className="kpi-card">
                 <div className="kpi-label">
-                  {teamInspectorActive ? 'Active Team ATS Record' : 'Most Profitable Club'}
+                  {viewMode === 'team' ? 'Active Team ATS Record' : 'Top Performing Club'}
                 </div>
                 <div className="kpi-value tabular-nums">
                   {kpiTeam ? (
@@ -623,10 +440,10 @@ export function App() {
                 <div className="kpi-sub tabular-nums">
                   {kpiTeam && kpiTeam.decided > 0 ? (
                     <>
-                      Cover {kpiTeam.coverPct.toFixed(1)}% · luck alone: {oddsInWords(kpiTeam.pValue).replace(' times', '')}
+                      Cover {kpiTeam.coverPct.toFixed(1)}% · p = {kpiTeam.pValue.toFixed(3)}
                       {kpiTeam.isSmallSample && (
                         <span className="badge-small-sample" style={{ marginLeft: '0.4rem' }}>
-                          Small sample (under 15)
+                          Small Sample: n &lt; 15
                         </span>
                       )}
                     </>
@@ -674,130 +491,133 @@ export function App() {
                   Avg ATS Margin: {kpiTeam ? `${kpiTeam.avgAtsMargin > 0 ? '+' : ''}${kpiTeam.avgAtsMargin.toFixed(1)} pts` : '—'}
                 </div>
               </div>
+              </div>
             </section>
 
-                <SituationalMatrixView
-                  matrix={matrix}
-                  teamLabel="League-Wide Aggregate"
-                  breakEvenPct={breakEvenPct}
-                />
-                <TotalsPanel
-                  result={totals}
-                  mode="league"
-                  teamLabel="League-Wide"
-                  breakEvenPct={breakEvenPct}
-                  oddsLabel={oddsLabel}
-                  onSelectTeam={goInspectTeam}
-                />
-                <MoneylinePanel
-                  result={moneyline}
-                  mode="league"
-                  teamLabel="League-Wide"
-                  oddsFormat={oddsFormat}
-                  hideTotal={situational === 'all' && !analysisConfig.clubGroup}
-                  onSelectTeam={goInspectTeam}
-                />
-            </section>
-            )}
+            {/* Section 02: Primary Analysis (League Ledger or Team Inspector) */}
+            <section id="ledger" className="section-block" aria-label="Primary Analysis">
+              <div className="section-header">
+                <div>
+                  <div className="section-kicker">
+                    Section 02 · {viewMode === 'league' ? 'League-Wide Standings' : 'Franchise Deep Dive'}
+                  </div>
+                  <h2 className="section-heading">
+                    {viewMode === 'league'
+                      ? '32-Team Against-The-Spread Ledger'
+                      : `${NFL_TEAMS[selectedTeam]?.fullName || selectedTeam} — Cumulative Bankroll`}
+                  </h2>
+                </div>
+              </div>
 
-            {tab === 'clubs' && (
-            <section role="tabpanel" id="panel-clubs" aria-labelledby="tab-clubs" className="tab-panel">
-            {viewMode === 'league' ? (
-              <>
+              {viewMode === 'league' ? (
                 <LeagueTable
                   teams={teams}
                   breakEvenPct={breakEvenPct}
                   highContrast={highContrast}
-                  onSelectTeam={goInspectTeam}
-                />
-              </>
-            ) : (
-              <>
-                <NarrativeSummary
-                  input={{
-                    mode: 'team',
-                    spanText,
-                    situational,
-                    includePlayoffs,
-                    includeNeutral,
-                    oddsLabel,
-                    breakEvenPct,
-                    stake: analysisConfig.stake,
-                    totalGames: footnote.totalGamesInWindow,
-                    teams,
-                    selectedTeam,
-                    matrix,
-                    totals,
-                    moneyline,
-                    clubGroup: analysisConfig.clubGroup,
+                  onSelectTeam={(code) => {
+                    setSelectedTeam(code);
+                    setViewMode('team');
                   }}
                 />
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-                  <div className="team-picker">
-                    <button
-                      type="button"
-                      className="btn-chip"
-                      onClick={() => setViewMode('league')}
-                    >
-                      ← Back to League Ledger
-                    </button>
-                    <label htmlFor="team-inspector-select" style={{ fontSize: '0.875rem', fontWeight: 600 }}>
-                      Inspect Club:
-                    </label>
-                    <select
-                      id="team-inspector-select"
-                      className="select-control"
-                      value={selectedTeam}
-                      onChange={(e) => setSelectedTeam(e.target.value)}
-                    >
-                      {CANONICAL_TEAM_CODES.map((c) => (
-                        <option key={c} value={c}>
-                          {c} — {NFL_TEAMS[c]?.fullName}
-                        </option>
-                      ))}
-                    </select>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <button
+                        type="button"
+                        className="btn-chip"
+                        onClick={() => setViewMode('league')}
+                      >
+                        ← Back to League Ledger
+                      </button>
+                      <label htmlFor="team-inspector-select" style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+                        Inspect Club:
+                      </label>
+                      <select
+                        id="team-inspector-select"
+                        className="select-control"
+                        value={selectedTeam}
+                        onChange={(e) => setSelectedTeam(e.target.value)}
+                      >
+                        {CANONICAL_TEAM_CODES.map((c) => (
+                          <option key={c} value={c}>
+                            {c} — {NFL_TEAMS[c]?.fullName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
+
+                  {activeTeamStats && (
+                    <BankrollChart
+                      primaryTeam={activeTeamStats}
+                      allTeams={teams}
+                      leagueAvgCurve={leagueAvgCurve}
+                    />
+                  )}
+                </>
+              )}
+            </section>
+
+            {/* Section 03: Situational Splits */}
+            <section id="splits" className="section-block" aria-label="Situational Splits">
+              <div className="section-header">
+                <div>
+                  <div className="section-kicker">Section 03 · Situational Asymmetries</div>
+                  <h2 className="section-heading">Home &amp; Road · Favourite &amp; Underdog Matrix</h2>
                 </div>
-
-                {activeTeamStats && (
-                  <BankrollChart
-                    primaryTeam={activeTeamStats}
-                    allTeams={teams}
-                    leagueAvgCurve={leagueAvgCurve}
-                  />
-                )}
-
-                <SituationalMatrixView
-                  matrix={matrix}
-                  teamLabel={NFL_TEAMS[selectedTeam]?.fullName || selectedTeam}
-                  breakEvenPct={breakEvenPct}
-                />
-                <TotalsPanel
-                  result={totals}
-                  mode="team"
-                  teamLabel={NFL_TEAMS[selectedTeam]?.fullName || selectedTeam}
-                  breakEvenPct={breakEvenPct}
-                  oddsLabel={oddsLabel}
-                />
-                <MoneylinePanel
-                  result={moneyline}
-                  mode="team"
-                  teamLabel={NFL_TEAMS[selectedTeam]?.fullName || selectedTeam}
-                  oddsFormat={oddsFormat}
-                />
-              </>
-            )}
+              </div>
+              <SituationalMatrixView
+                matrix={matrix}
+                teamLabel={
+                  viewMode === 'team'
+                    ? NFL_TEAMS[selectedTeam]?.fullName || selectedTeam
+                    : 'League-Wide Aggregate'
+                }
+                breakEvenPct={breakEvenPct}
+              />
             </section>
-            )}
 
-            {tab === 'essay' && (
-            <section role="tabpanel" id="panel-essay" aria-labelledby="tab-essay" className="tab-panel">
-            <EditorialEssay games={games} oddsFormat={oddsFormat} />
+            {/* Section 04: Editorial Analysis */}
+            <section id="editorial" className="section-block" aria-label="Editorial Analysis">
+              <div className="section-header">
+                <div>
+                  <div className="section-kicker">Section 04 · Broadsheet Essay</div>
+                  <h2 className="section-heading">Market Efficiency &amp; The 2026 Ledger</h2>
+                </div>
+              </div>
+              <EditorialEssay
+                games={games}
+                oddsFormat={vigPreset === 'custom' ? 'decimal' : 'american'}
+              />
             </section>
-            )}
           </>
         )}
       </main>
+
+      {/* Section 05: Methodology & Data Hygiene Footer */}
+      <footer id="methodology" className="site-footer" aria-label="Methodology and Data Hygiene">
+        <div className="footer-inner">
+          <div>
+            <h3>05 · Data Source &amp; Canonical Sign</h3>
+            <p>
+              Backed by Lee Sharpe&apos;s open-source <code>nflverse</code> schedule and closing spread dataset, refreshed weekly. Positive <code>spread_line</code> indicates the home team is favoured; negative indicates the away team is favoured.
+            </p>
+          </div>
+          <div>
+            <h3>Franchise Continuity &amp; Filtering</h3>
+            <p>
+              Historical codes are unified under current franchises (<code>STL</code>/<code>LA</code> → <code>LAR</code>, <code>SD</code> → <code>LAC</code>, <code>OAK</code> → <code>LV</code>, <code>WSH</code> → <code>WAS</code>). Unplayed fixtures are excluded. Neutral-site and pick&apos;em games are included in &ldquo;All Games&rdquo; and excluded from strict Home/Road buckets.
+            </p>
+          </div>
+          <div>
+            <h3>Pricing &amp; Statistical Noise</h3>
+            <p>
+              Default -110 vig (decimal 1.909) requires a 52.38% cover rate to break even. Pushes return £0 and are excluded from Cover % and ROI denominators. Two-sided binomial p-values test against a 50% null hypothesis.
+            </p>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
